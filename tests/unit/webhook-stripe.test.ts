@@ -4,11 +4,17 @@ import { afterEach, describe, expect, mock, test } from "bun:test"
 let stripeEvent: Record<string, unknown> | null = null
 const upsertByStripeSubscriptionId = mock(async () => {})
 const cancelByStripeSubscriptionId = mock(async () => {})
-const subscriptionCreate = mock(async (args: unknown) => args)
+const subscriptionUpsert = mock(async (args: unknown) => args)
+const subscriptionEventFindUnique = mock(async (): Promise<{ id: string } | null> => null)
+const subscriptionEventCreate = mock(async (args: unknown) => args)
 const resolvePriceIdMock = mock((_priceId: string) => ({ plan: "basic", billingCycle: "monthly" }))
 
 const db = {
-  subscription: { create: subscriptionCreate },
+  subscription: { upsert: subscriptionUpsert },
+  subscriptionEvent: {
+    findUnique: subscriptionEventFindUnique,
+    create: subscriptionEventCreate,
+  },
 }
 
 const stripe = {
@@ -39,7 +45,9 @@ function webhookRequest(body = "signed-payload") {
 afterEach(() => {
   upsertByStripeSubscriptionId.mockClear()
   cancelByStripeSubscriptionId.mockClear()
-  subscriptionCreate.mockClear()
+  subscriptionUpsert.mockClear()
+  subscriptionEventFindUnique.mockClear()
+  subscriptionEventCreate.mockClear()
   resolvePriceIdMock.mockClear()
   stripe.webhooks.constructEvent.mockClear()
   stripeEvent = null
@@ -186,7 +194,7 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     stripeEvent = makePixSession("checkout.session.completed", "unpaid")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
   })
 
   test("checkout.session.async_payment_succeeded with paid status creates subscription", async () => {
@@ -194,9 +202,10 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     stripeEvent = makePixSession("checkout.session.async_payment_succeeded", "paid")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).toHaveBeenCalledTimes(1)
-    const [call] = subscriptionCreate.mock.calls[0] as unknown as [{ data: Record<string, unknown> }]
-    expect(call.data).toMatchObject({
+    expect(res.headers.get("X-Request-Id")).toMatch(/^[A-Za-z0-9._:-]+$/)
+    expect(subscriptionUpsert).toHaveBeenCalledTimes(1)
+    const [call] = subscriptionUpsert.mock.calls[0] as unknown as [{ create: Record<string, unknown> }]
+    expect(call.create).toMatchObject({
       tenantId: "t1",
       restaurantId: "r1",
       plan: "basic",
@@ -204,12 +213,24 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     })
   })
 
+  test("ignores duplicate Stripe event already recorded in subscription_events", async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
+    subscriptionEventFindUnique.mockResolvedValueOnce({ id: "evt_row_1" })
+    stripeEvent = { id: "evt_dup_1", ...makePixSession("checkout.session.async_payment_succeeded", "paid") }
+
+    const res = await POST(webhookRequest())
+
+    expect(res.status).toBe(200)
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
+    expect(subscriptionEventCreate).not.toHaveBeenCalled()
+  })
+
   test("ignores checkout.session event with mode != payment", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
     stripeEvent = makePixSession("checkout.session.completed", "paid", "subscription")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
   })
 
   test("ignores checkout.session event with missing metadata", async () => {
@@ -227,7 +248,7 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     }
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
   })
 })
 

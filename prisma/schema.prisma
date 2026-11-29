@@ -114,18 +114,21 @@ model Tenant {
   outboxEvents           OutboxEvent[]
   auditLogs              AuditLog[]
   subscriptions          Subscription[]
+  subscriptionEvents     SubscriptionEvent[]
 
   @@map("tenants")
 }
 
 model Restaurant {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  name      String   @db.Text
-  slug      String?  @db.Text
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  name                String   @db.Text
+  slug                String?  @db.Text
+  isActive            Boolean  @default(true) @map("is_active")
+  stripeAccountId     String?  @unique @map("stripe_account_id") @db.Text
+  stripeConnectStatus String   @default("not_started") @map("stripe_connect_status") @db.Text
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberships            RestaurantMembership[]
@@ -144,6 +147,7 @@ model Restaurant {
   outboxEvents           OutboxEvent[]
   auditLogs              AuditLog[]
   subscription           Subscription?
+  subscriptionEvents     SubscriptionEvent[]
 
   @@unique([tenantId, id], map: "restaurants_tenant_id_uk")
   @@unique([tenantId, slug], map: "restaurants_tenant_slug_uk")
@@ -516,4 +520,20 @@ model Subscription {
   @@index([tenantId, restaurantId], map: "subscriptions_tenant_restaurant_idx")
   @@index([stripeSubscriptionId], map: "subscriptions_stripe_subscription_id_idx")
   @@map("subscriptions")
+}
+
+model SubscriptionEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String?  @map("tenant_id") @db.Uuid
+  restaurantId  String?  @map("restaurant_id") @db.Uuid
+  stripeEventId String   @unique @map("stripe_event_id") @db.Text
+  eventType     String   @map("event_type") @db.Text
+  payload       Json?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant?     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  restaurant Restaurant? @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, restaurantId, createdAt], map: "subscription_events_tenant_restaurant_created_idx")
+  @@map("subscription_events")
 }

@@ -3,15 +3,35 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const requestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/
 
+const PUBLIC_EXACT_PATHS = new Set([
+  '/',
+  '/sign-in',
+  '/sign-up',
+  '/reset-password',
+  '/error',
+  '/unauthorized',
+])
+
+const PUBLIC_PREFIXES = ['/auth/', '/table/', '/order/']
+const PUBLIC_CUSTOMER_MENU_PATTERN = /^\/restaurant\/menu\/[^/]+\/?$/
+
+export function isPublicPathname(pathname: string): boolean {
+  if (PUBLIC_EXACT_PATHS.has(pathname)) return true
+  if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return true
+  return PUBLIC_CUSTOMER_MENU_PATTERN.test(pathname)
+}
+
 function requestId(request: NextRequest) {
   const candidate = request.headers.get('X-Request-Id')?.trim()
   return candidate && requestIdPattern.test(candidate) ? candidate : crypto.randomUUID()
 }
 
 export async function updateSession(request: NextRequest) {
+  const resolvedRequestId = requestId(request)
   let supabaseResponse = NextResponse.next({
     request,
   })
+  supabaseResponse.headers.set('X-Request-Id', resolvedRequestId)
 
   // API handlers own their authentication/error contracts and request IDs. The page
   // middleware must not turn an API response into a login redirect before the handler
@@ -31,6 +51,7 @@ export async function updateSession(request: NextRequest) {
           supabaseResponse = NextResponse.next({
             request,
           })
+          supabaseResponse.headers.set('X-Request-Id', resolvedRequestId)
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )
@@ -39,41 +60,17 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // Do not run code between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
+  // Validate JWT claims locally/via JWKS without hitting /user on every page request.
+  const { data } = await supabase.auth.getClaims()
+  const hasClaims = Boolean(data?.claims?.sub)
 
-  // IMPORTANT: DO NOT REMOVE auth.getUser()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith('/login') &&
-    !request.nextUrl.pathname.startsWith('/auth')
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
+  if (!hasClaims && !isPublicPathname(request.nextUrl.pathname)) {
     const url = request.nextUrl.clone()
-    url.pathname = '/login'
+    url.pathname = '/sign-in'
     const redirect = NextResponse.redirect(url)
-    redirect.headers.set('X-Request-Id', requestId(request))
+    redirect.headers.set('X-Request-Id', resolvedRequestId)
     return redirect
   }
-
-  // IMPORTANT: You *must* return the supabaseResponse object as it is.
-  // If you're creating a new response object with NextResponse.next() make sure to:
-  // 1. Pass the request in it, like so:
-  //    const myNewResponse = NextResponse.next({ request })
-  // 2. Copy over the cookies, like so:
-  //    myNewResponse.cookies.setAll(supabaseResponse.cookies.getAll())
-  // 3. Change the myNewResponse object to fit your needs, but avoid changing
-  //    the cookies!
-  // 4. Finally:
-  //    return myNewResponse
-  // If this is not done, you may be causing the browser and server to go out
-  // of sync and terminate the user's session prematurely!
 
   return supabaseResponse
 }
