@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { getStripeClient } from "@/utils/stripe";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import InfoIcon from "@/assets/InfoIcon.svg";
 import ErrorIcon from "@/assets/ErrorIcon.svg";
 import SuccessIcon from "@/assets/SuccessIcon.svg";
@@ -47,6 +47,9 @@ interface SuccessPageProps {
 }
 
 export default async function SuccessPage({ searchParams }: SuccessPageProps) {
+  if (process.env.NEXT_PUBLIC_ENABLE_CONSUMER_CHECKOUT !== "true") {
+    notFound();
+  }
   try {
     const resolvedSearchParams = await searchParams;
     const paymentIntentId = resolvedSearchParams.payment_intent;
