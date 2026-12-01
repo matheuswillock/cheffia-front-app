@@ -1,6 +1,12 @@
 import { CreateOrderError, createOrder } from "@/business/order/createOrder"
 import { getIdempotencyKey, createOrderRequestSchema } from "@/business/order/orderContracts"
 import { OrderPricingError } from "@/business/order/orderPricing"
+import {
+  assertOrderChannelOpen,
+  type PublicMenuMode,
+  TableOperationError,
+} from "@/business/order/tableOperations"
+import { hashSessionToken } from "@/business/order/tableToken"
 import { getPrismaClient } from "@/server/infra/prisma/client"
 import { createOrderRepository } from "@/server/ordering/createOrderRepository"
 import { jsonWithRequestId } from "@/server/ordering/requestContext"
@@ -36,8 +42,27 @@ export async function POST(request: Request) {
   }
 
   try {
+    const db = getPrismaClient()
+    const tableSession = await db.tableSession.findFirst({
+      where: {
+        id: parsed.data.sessionId,
+        tokenHash: hashSessionToken(parsed.data.sessionToken),
+      },
+      select: {
+        restaurant: {
+          select: { acceptingOrders: true, publicMenuMode: true },
+        },
+      },
+    })
+    if (tableSession?.restaurant) {
+      assertOrderChannelOpen({
+        acceptingOrders: tableSession.restaurant.acceptingOrders,
+        publicMenuMode: tableSession.restaurant.publicMenuMode as PublicMenuMode,
+      })
+    }
+
     const result = await createOrder({
-      repository: createOrderRepository(getPrismaClient()),
+      repository: createOrderRepository(db),
       request: parsed.data,
       idempotencyKey,
     })
@@ -49,6 +74,12 @@ export async function POST(request: Request) {
       headers: { "Cache-Control": "no-store" },
     })
   } catch (error) {
+    if (error instanceof TableOperationError) {
+      return jsonWithRequestId(request,
+        { code: error.code },
+        { status: error.status, headers: { "Cache-Control": "no-store" } },
+      )
+    }
     if (error instanceof CreateOrderError) {
       const status =
         error.code === "INVALID_ORDER_SESSION"

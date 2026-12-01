@@ -120,15 +120,20 @@ model Tenant {
 }
 
 model Restaurant {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId            String   @map("tenant_id") @db.Uuid
-  name                String   @db.Text
-  slug                String?  @db.Text
-  isActive            Boolean  @default(true) @map("is_active")
-  stripeAccountId     String?  @unique @map("stripe_account_id") @db.Text
-  stripeConnectStatus String   @default("not_started") @map("stripe_connect_status") @db.Text
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                   String   @map("tenant_id") @db.Uuid
+  name                       String   @db.Text
+  slug                       String?  @db.Text
+  isActive                   Boolean  @default(true) @map("is_active")
+  acceptingOrders            Boolean  @default(true) @map("accepting_orders")
+  publicMenuMode             String   @default("order") @map("public_menu_mode") @db.Text
+  sessionIdleTimeoutMinutes  Int      @default(30) @map("session_idle_timeout_minutes")
+  prepMode                   String   @default("ticket") @map("prep_mode") @db.Text
+  deliveryMode               String   @default("kitchen") @map("delivery_mode") @db.Text
+  stripeAccountId            String?  @unique @map("stripe_account_id") @db.Text
+  stripeConnectStatus        String   @default("not_started") @map("stripe_connect_status") @db.Text
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   memberships            RestaurantMembership[]
@@ -159,10 +164,12 @@ model RestaurantTable {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId     String   @map("tenant_id") @db.Uuid
   restaurantId String   @map("restaurant_id") @db.Uuid
-  label        String   @db.Text
-  qrTokenHash  String   @map("qr_token_hash") @db.Text
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  label        String    @db.Text
+  qrTokenHash  String    @map("qr_token_hash") @db.Text
+  isActive     Boolean   @default(true) @map("is_active")
+  isArchived   Boolean   @default(false) @map("is_archived")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -321,6 +328,8 @@ model Order {
   subtotalCents Int         @map("subtotal_cents")
   totalCents    Int         @map("total_cents")
   currency      String      @default("BRL") @db.Char(3)
+  prepMode      String      @default("ticket") @map("prep_mode") @db.Text
+  deliveryMode  String      @default("kitchen") @map("delivery_mode") @db.Text
   version       Int         @default(1)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
