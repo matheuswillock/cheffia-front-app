@@ -2,13 +2,24 @@ import { afterEach, describe, expect, mock, test } from "bun:test"
 
 // ----- mocks -----
 let stripeEvent: Record<string, unknown> | null = null
-const upsertByStripeSubscriptionId = mock(async () => {})
-const cancelByStripeSubscriptionId = mock(async () => {})
+const subscriptionFindUnique = mock(async (): Promise<{ currentPeriodStart: Date; status: string } | null> => null)
 const subscriptionCreate = mock(async (args: unknown) => args)
-const resolvePriceIdMock = mock((_priceId: string) => ({ plan: "basic", billingCycle: "monthly" }))
+const subscriptionUpdateMany = mock(async () => ({ count: 1 }))
+const subscriptionUpsert = mock(async (args: unknown) => args)
+const subscriptionEventFindUnique = mock(async (): Promise<{ id: string } | null> => null)
+const subscriptionEventCreate = mock(async (args: unknown) => args)
 
 const db = {
-  subscription: { create: subscriptionCreate },
+  subscription: {
+    findUnique: subscriptionFindUnique,
+    create: subscriptionCreate,
+    updateMany: subscriptionUpdateMany,
+    upsert: subscriptionUpsert,
+  },
+  subscriptionEvent: {
+    findUnique: subscriptionEventFindUnique,
+    create: subscriptionEventCreate,
+  },
 }
 
 const stripe = {
@@ -18,13 +29,6 @@ const stripe = {
 
 mock.module("@/server/infra/stripe/client", () => ({ getStripeClient: () => stripe }))
 mock.module("@/server/infra/prisma/client", () => ({ getPrismaClient: () => db }))
-mock.module("@/server/infra/stripe/prices", () => ({ resolvePriceId: resolvePriceIdMock }))
-mock.module("@/server/billing/subscriptionRepository", () => ({
-  createSubscriptionRepository: () => ({
-    upsertByStripeSubscriptionId,
-    cancelByStripeSubscriptionId,
-  }),
-}))
 
 const { POST } = await import("@/app/api/internal/stripe/webhook/route")
 
@@ -37,10 +41,12 @@ function webhookRequest(body = "signed-payload") {
 }
 
 afterEach(() => {
-  upsertByStripeSubscriptionId.mockClear()
-  cancelByStripeSubscriptionId.mockClear()
+  subscriptionFindUnique.mockClear()
   subscriptionCreate.mockClear()
-  resolvePriceIdMock.mockClear()
+  subscriptionUpdateMany.mockClear()
+  subscriptionUpsert.mockClear()
+  subscriptionEventFindUnique.mockClear()
+  subscriptionEventCreate.mockClear()
   stripe.webhooks.constructEvent.mockClear()
   stripeEvent = null
 })
@@ -78,7 +84,8 @@ describe("Stripe webhook — signature and config", () => {
     stripeEvent = { type: "payment_intent.created", data: { object: {} } }
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(upsertByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpdateMany).not.toHaveBeenCalled()
   })
 })
 
@@ -96,7 +103,7 @@ describe("Stripe webhook — subscription events", () => {
           items: {
             data: [{
               id: "si_abc",
-              price: { id: "price_basic_monthly" },
+              price: { id: "price_1UX47FFZH3QKEcmX8tK1ghi0" },
               current_period_start: 1700000000,
               current_period_end: 1702592000,
             }],
@@ -112,17 +119,21 @@ describe("Stripe webhook — subscription events", () => {
     stripeEvent = makeSubscriptionEvent("customer.subscription.created")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(upsertByStripeSubscriptionId).toHaveBeenCalledTimes(1)
-    expect(cancelByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionCreate).toHaveBeenCalledTimes(1)
+    expect(subscriptionUpdateMany).not.toHaveBeenCalled()
   })
 
   test("customer.subscription.updated calls upsert with correct status", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
+    subscriptionFindUnique.mockResolvedValueOnce({
+      currentPeriodStart: new Date(1690000000 * 1000),
+      status: "active",
+    })
     stripeEvent = makeSubscriptionEvent("customer.subscription.updated", { status: "past_due" })
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    const call = (upsertByStripeSubscriptionId.mock.calls[0] as unknown as [Record<string, unknown>])[0]
-    expect(call.status).toBe("past_due")
+    const call = (subscriptionUpdateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0]
+    expect(call.data.status).toBe("past_due")
   })
 
   test("customer.subscription.deleted calls cancelByStripeSubscriptionId", async () => {
@@ -130,8 +141,8 @@ describe("Stripe webhook — subscription events", () => {
     stripeEvent = makeSubscriptionEvent("customer.subscription.deleted")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(cancelByStripeSubscriptionId).toHaveBeenCalledWith("sub_abc")
-    expect(upsertByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionUpdateMany).toHaveBeenCalledTimes(1)
+    expect(subscriptionCreate).not.toHaveBeenCalled()
   })
 
   test("ignores subscription event with no items", async () => {
@@ -139,16 +150,26 @@ describe("Stripe webhook — subscription events", () => {
     stripeEvent = makeSubscriptionEvent("customer.subscription.created", { items: { data: [] } })
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(upsertByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpdateMany).not.toHaveBeenCalled()
   })
 
   test("ignores subscription event with unknown price ID", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
-    resolvePriceIdMock.mockReturnValueOnce(null as unknown as { plan: string; billingCycle: string })
-    stripeEvent = makeSubscriptionEvent("customer.subscription.created")
+    stripeEvent = makeSubscriptionEvent("customer.subscription.created", {
+      items: {
+        data: [{
+          id: "si_abc",
+          price: { id: "price_unknown_xyz" },
+          current_period_start: 1700000000,
+          current_period_end: 1702592000,
+        }],
+      },
+    })
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(upsertByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpdateMany).not.toHaveBeenCalled()
   })
 
   test("ignores subscription event with missing tenant/restaurant metadata", async () => {
@@ -156,7 +177,8 @@ describe("Stripe webhook — subscription events", () => {
     stripeEvent = makeSubscriptionEvent("customer.subscription.created", { metadata: {} })
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(upsertByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpdateMany).not.toHaveBeenCalled()
   })
 })
 
@@ -186,7 +208,7 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     stripeEvent = makePixSession("checkout.session.completed", "unpaid")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
   })
 
   test("checkout.session.async_payment_succeeded with paid status creates subscription", async () => {
@@ -194,9 +216,10 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     stripeEvent = makePixSession("checkout.session.async_payment_succeeded", "paid")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).toHaveBeenCalledTimes(1)
-    const [call] = subscriptionCreate.mock.calls[0] as unknown as [{ data: Record<string, unknown> }]
-    expect(call.data).toMatchObject({
+    expect(res.headers.get("X-Request-Id")).toMatch(/^[A-Za-z0-9._:-]+$/)
+    expect(subscriptionUpsert).toHaveBeenCalledTimes(1)
+    const [call] = subscriptionUpsert.mock.calls[0] as unknown as [{ create: Record<string, unknown> }]
+    expect(call.create).toMatchObject({
       tenantId: "t1",
       restaurantId: "r1",
       plan: "basic",
@@ -204,12 +227,24 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     })
   })
 
+  test("ignores duplicate Stripe event already recorded in subscription_events", async () => {
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
+    subscriptionEventFindUnique.mockResolvedValueOnce({ id: "evt_row_1" })
+    stripeEvent = { id: "evt_dup_1", ...makePixSession("checkout.session.async_payment_succeeded", "paid") }
+
+    const res = await POST(webhookRequest())
+
+    expect(res.status).toBe(200)
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
+    expect(subscriptionEventCreate).not.toHaveBeenCalled()
+  })
+
   test("ignores checkout.session event with mode != payment", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
     stripeEvent = makePixSession("checkout.session.completed", "paid", "subscription")
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
   })
 
   test("ignores checkout.session event with missing metadata", async () => {
@@ -227,7 +262,7 @@ describe("Stripe webhook — PIX checkout.session events", () => {
     }
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
   })
 })
 
@@ -257,7 +292,7 @@ describe("Stripe webhook — invoice.payment_failed", () => {
       items: {
         data: [{
           id: "si_abc",
-          price: { id: "price_basic_monthly" },
+          price: { id: "price_1UX47FFZH3QKEcmX8tK1ghi0" },
           current_period_start: 1700000000,
           current_period_end: 1702592000,
         }],
@@ -267,7 +302,7 @@ describe("Stripe webhook — invoice.payment_failed", () => {
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
     expect(stripe.subscriptions.retrieve).toHaveBeenCalledWith("sub_invoice")
-    expect(upsertByStripeSubscriptionId).toHaveBeenCalledTimes(1)
+    expect(subscriptionCreate).toHaveBeenCalledTimes(1)
   })
 
   test("invoice.payment_failed ignores when subscriptionId is null", async () => {
@@ -275,7 +310,8 @@ describe("Stripe webhook — invoice.payment_failed", () => {
     stripeEvent = makeInvoiceEvent(null)
     const res = await POST(webhookRequest())
     expect(res.status).toBe(200)
-    expect(upsertByStripeSubscriptionId).not.toHaveBeenCalled()
+    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpdateMany).not.toHaveBeenCalled()
   })
 
   test("invoice.payment_failed accepts subscriptionRef as object with id", async () => {
@@ -289,7 +325,7 @@ describe("Stripe webhook — invoice.payment_failed", () => {
       items: {
         data: [{
           id: "si_abc",
-          price: { id: "price_basic_monthly" },
+          price: { id: "price_1UX47FFZH3QKEcmX8tK1ghi0" },
           current_period_start: 1700000000,
           current_period_end: 1702592000,
         }],
@@ -316,7 +352,7 @@ describe("Stripe webhook — stripeStatusToPrisma edge cases", () => {
           items: {
             data: [{
               id: "si_abc",
-              price: { id: "price_basic_monthly" },
+              price: { id: "price_1UX47FFZH3QKEcmX8tK1ghi0" },
               current_period_start: 1700000000,
               current_period_end: 1702592000,
             }],
@@ -330,23 +366,23 @@ describe("Stripe webhook — stripeStatusToPrisma edge cases", () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
     stripeEvent = makeSubEvent("incomplete_expired")
     await POST(webhookRequest())
-    const call = (upsertByStripeSubscriptionId.mock.calls[0] as unknown as [Record<string, unknown>])[0]
-    expect(call.status).toBe("incomplete_expired")
+    const call = (subscriptionCreate.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0]
+    expect(call.data.status).toBe("incomplete_expired")
   })
 
   test("unpaid maps to unpaid status", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
     stripeEvent = makeSubEvent("unpaid")
     await POST(webhookRequest())
-    const call = (upsertByStripeSubscriptionId.mock.calls[0] as unknown as [Record<string, unknown>])[0]
-    expect(call.status).toBe("unpaid")
+    const call = (subscriptionCreate.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0]
+    expect(call.data.status).toBe("unpaid")
   })
 
   test("trialing (unknown) maps to active", async () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test"
     stripeEvent = makeSubEvent("trialing")
     await POST(webhookRequest())
-    const call = (upsertByStripeSubscriptionId.mock.calls[0] as unknown as [Record<string, unknown>])[0]
-    expect(call.status).toBe("active")
+    const call = (subscriptionCreate.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0]
+    expect(call.data.status).toBe("active")
   })
 })
