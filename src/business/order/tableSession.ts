@@ -42,11 +42,32 @@ export class TableSessionError extends Error {
   }
 }
 
+export const DEFAULT_IDLE_TIMEOUT_MINUTES = 30
+export const MIN_IDLE_TIMEOUT_MINUTES = 5
+export const MAX_IDLE_TIMEOUT_MINUTES = 120
+
+export function clampIdleTimeoutMinutes(minutes?: number): number {
+  if (typeof minutes !== "number" || !Number.isFinite(minutes)) {
+    return DEFAULT_IDLE_TIMEOUT_MINUTES
+  }
+  return Math.min(MAX_IDLE_TIMEOUT_MINUTES, Math.max(MIN_IDLE_TIMEOUT_MINUTES, Math.round(minutes)))
+}
+
+export function isSessionExpired(
+  session: { expiresAt: Date },
+  now: Date = new Date(),
+  hasActivePayment = false,
+): boolean {
+  if (hasActivePayment) return false
+  return now.getTime() > session.expiresAt.getTime()
+}
+
 export async function resolveTableSession(input: {
   repository: TableSessionRepository
   token: string
   signingSecret: string
   now?: Date
+  idleTimeoutMinutes?: number
 }) {
   const payload = verifyTableToken(input.token, input.signingSecret)
   if (!payload) {
@@ -62,7 +83,8 @@ export async function resolveTableSession(input: {
   }
 
   const now = input.now ?? new Date()
-  const expiresAt = new Date(now.getTime() + 4 * 60 * 60 * 1000)
+  const timeoutMinutes = clampIdleTimeoutMinutes(input.idleTimeoutMinutes)
+  const expiresAt = new Date(now.getTime() + timeoutMinutes * 60 * 1000)
   const sessionToken = createSessionToken()
   const session = await input.repository.createSession({
     tenantId: table.tenantId,
