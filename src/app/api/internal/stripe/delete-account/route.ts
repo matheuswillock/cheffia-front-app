@@ -1,4 +1,4 @@
-import { requireRouteSession } from "@/server/auth/routeSession"
+import { requireMfaAal2 } from "@/server/auth/routeSession"
 import { jsonWithRequestId } from "@/server/ordering/requestContext"
 import { deleteAccount, DeleteAccountError } from "@/business/billing/deleteAccount"
 import { createDeleteAccountRepository } from "@/server/billing/deleteAccountRepository"
@@ -7,7 +7,7 @@ import { getPrismaClient } from "@/server/infra/prisma/client"
 export const dynamic = "force-dynamic"
 
 export async function POST(request: Request) {
-  const session = await requireRouteSession(request)
+  const session = await requireMfaAal2(request)
   if (!session.ok) return session.response
 
   let body: unknown
