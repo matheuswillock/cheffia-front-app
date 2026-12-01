@@ -21,14 +21,14 @@ export function createPublicMenuRepository(prisma: PrismaClient): PublicMenuRepo
           id: true,
           slug: true,
           menuCategories: {
-            where: { isPublished: true },
+            where: { isPublished: true, isArchived: false },
             orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
             select: {
               id: true,
               name: true,
               sortOrder: true,
               items: {
-                where: { isPublished: true, isAvailable: true },
+                where: { isPublished: true, isAvailable: true, isArchived: false },
                 orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
                 select: {
                   id: true,
