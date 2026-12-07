@@ -3,8 +3,6 @@ name: Cheffia CI
 on:
   push:
     branches: ["**"]
-  pull_request:
-    branches: ["develop", "release", "main"]
   workflow_dispatch:
 
 permissions:
@@ -20,31 +18,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Enforce feature/bugfix → develop → release → main
-        if: github.event_name == 'pull_request'
+      - name: Enforce allowed workflow branches
         env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
+          REF_NAME: ${{ github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
-          base="${BASE_REF}"
-          head="${HEAD_REF}"
-          case "${base}:${head}" in
-            develop:feature/*|develop:bugfix/*|release:develop|main:release)
-              echo "Valid promotion: ${head} -> ${base}" ;;
+          case "${REF_NAME}" in
+            feature/*|bugfix/*|develop|release|main)
+              echo "Valid workflow branch: ${REF_NAME}" ;;
             *)
-              echo "Invalid promotion: ${head} -> ${base}"
-              echo "Allowed: feature/* or bugfix/* -> develop -> release -> main"
+              echo "Unsupported branch: ${REF_NAME}"
+              echo "Allowed: feature/*, bugfix/*, develop, release, main"
               exit 1 ;;
           esac
-      - name: Branch flow not applicable
-        if: github.event_name != 'pull_request'
-        run: echo "Push/workflow_dispatch does not require promotion validation."
 
   quality-static:
     name: Static quality
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'github-actions[bot]'
     needs: branch-policy
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -141,7 +131,6 @@ jobs:
 
   quality-e2e:
     name: Browser E2E and coverage
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'github-actions[bot]'
     needs: branch-policy
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -233,7 +222,6 @@ jobs:
 
   database:
     name: Local database and RLS
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'github-actions[bot]'
     needs: branch-policy
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -255,7 +243,6 @@ jobs:
 
   realtime:
     name: Realtime integration
-    if: github.event_name != 'pull_request' || github.event.pull_request.user.login != 'github-actions[bot]'
     needs: branch-policy
     runs-on: ubuntu-24.04
     timeout-minutes: 25
