@@ -32,13 +32,13 @@ test("CI creates the next promotion pull request", () => {
   expect(workflow).toContain("promote-release-to-main:")
   expect(workflow).toContain("bun scripts/ci/open-promotion-pr.mjs")
   expect(workflow).not.toContain("production-migrations:")
-  expect(workflow).toContain('branches: ["develop", "release", "main"]')
-  expect(workflow).toContain("release:develop")
-  expect(workflow).toContain("main:release")
+  expect(workflow).toContain("TARGET_BRANCH: develop")
+  expect(workflow).toContain("TARGET_BRANCH: release")
+  expect(workflow).toContain("TARGET_BRANCH: main")
 })
 
-test("automatic promotion PRs do not repeat expensive quality jobs", () => {
-  expect(workflow).toContain("github.event.pull_request.user.login != 'github-actions[bot]'")
+test("CI runs on push instead of pull_request so automated promotion PRs do not require workflow approval", () => {
+  expect(workflow).not.toContain("pull_request:")
   expect(workflow).toContain("github.event_name == 'push'")
   expect(workflow).toContain("needs: [quality, database, realtime]")
 })

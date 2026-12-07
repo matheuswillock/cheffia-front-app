@@ -3,15 +3,64 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const requestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/
 
+const PUBLIC_EXACT_PATHS = new Set([
+  '/',
+  '/sign-in',
+  '/sign-up',
+  '/reset-password',
+  '/error',
+  '/unauthorized',
+])
+
+const PUBLIC_PREFIXES = ['/auth/', '/table/', '/order/']
+const PUBLIC_CUSTOMER_MENU_PATTERN = /^\/restaurant\/menu\/[^/]+(?:\/reservas)?\/?$/
+const RESERVED_SUBDOMAINS = new Set(['www', 'app', 'api', 'staging', 'admin'])
+const TENANT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+export function extractTenantSubdomain(hostHeader: string | null): string | null {
+  if (!hostHeader) return null
+  const hostname = hostHeader.split(':')[0]?.trim().toLowerCase() ?? ''
+  if (!hostname || hostname === 'localhost' || hostname === '127.0.0.1') return null
+
+  const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'cheffia.app').toLowerCase()
+  let candidate: string | null = null
+
+  if (hostname.endsWith(`.${rootDomain}`)) {
+    candidate = hostname.slice(0, -(rootDomain.length + 1))
+  } else if (hostname.endsWith('.localhost')) {
+    candidate = hostname.slice(0, -'.localhost'.length)
+  }
+
+  if (!candidate || candidate.includes('.')) return null
+  if (RESERVED_SUBDOMAINS.has(candidate)) return null
+  return TENANT_SLUG_PATTERN.test(candidate) ? candidate : null
+}
+
+function resolveSubdomainRewritePath(pathname: string, slug: string): string | null {
+  if (pathname === '/' || pathname === '') return `/restaurant/menu/${slug}`
+  if (pathname === '/reservas' || pathname === '/reservas/') {
+    return `/restaurant/menu/${slug}/reservas`
+  }
+  return null
+}
+
+export function isPublicPathname(pathname: string): boolean {
+  if (PUBLIC_EXACT_PATHS.has(pathname)) return true
+  if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return true
+  return PUBLIC_CUSTOMER_MENU_PATTERN.test(pathname)
+}
+
 function requestId(request: NextRequest) {
   const candidate = request.headers.get('X-Request-Id')?.trim()
   return candidate && requestIdPattern.test(candidate) ? candidate : crypto.randomUUID()
 }
 
 export async function updateSession(request: NextRequest) {
+  const resolvedRequestId = requestId(request)
   let supabaseResponse = NextResponse.next({
     request,
   })
+  supabaseResponse.headers.set('X-Request-Id', resolvedRequestId)
 
   // API handlers own their authentication/error contracts and request IDs. The page
   // middleware must not turn an API response into a login redirect before the handler
@@ -31,6 +80,7 @@ export async function updateSession(request: NextRequest) {
           supabaseResponse = NextResponse.next({
             request,
           })
+          supabaseResponse.headers.set('X-Request-Id', resolvedRequestId)
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )
@@ -39,41 +89,37 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // Do not run code between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
+  // Validate JWT claims locally/via JWKS without hitting /user on every page request.
+  const { data } = await supabase.auth.getClaims()
+  const hasClaims = Boolean(data?.claims?.sub)
 
-  // IMPORTANT: DO NOT REMOVE auth.getUser()
+  const hostHeader = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const subdomainSlug = extractTenantSubdomain(hostHeader)
+  const rewritePath = subdomainSlug
+    ? resolveSubdomainRewritePath(request.nextUrl.pathname, subdomainSlug)
+    : null
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const effectivePathname = rewritePath ?? request.nextUrl.pathname
 
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith('/login') &&
-    !request.nextUrl.pathname.startsWith('/auth')
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
+  if (!hasClaims && !isPublicPathname(effectivePathname)) {
     const url = request.nextUrl.clone()
-    url.pathname = '/login'
+    url.pathname = '/sign-in'
     const redirect = NextResponse.redirect(url)
-    redirect.headers.set('X-Request-Id', requestId(request))
+    redirect.headers.set('X-Request-Id', resolvedRequestId)
     return redirect
   }
 
-  // IMPORTANT: You *must* return the supabaseResponse object as it is.
-  // If you're creating a new response object with NextResponse.next() make sure to:
-  // 1. Pass the request in it, like so:
-  //    const myNewResponse = NextResponse.next({ request })
-  // 2. Copy over the cookies, like so:
-  //    myNewResponse.cookies.setAll(supabaseResponse.cookies.getAll())
-  // 3. Change the myNewResponse object to fit your needs, but avoid changing
-  //    the cookies!
-  // 4. Finally:
-  //    return myNewResponse
-  // If this is not done, you may be causing the browser and server to go out
-  // of sync and terminate the user's session prematurely!
+  if (rewritePath) {
+    const rewriteUrl = request.nextUrl.clone()
+    rewriteUrl.pathname = rewritePath
+    const rewriteResponse = NextResponse.rewrite(rewriteUrl, { request })
+    rewriteResponse.headers.set('X-Request-Id', resolvedRequestId)
+    rewriteResponse.headers.set('x-cheffia-tenant-slug', subdomainSlug!)
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      rewriteResponse.cookies.set(cookie.name, cookie.value, cookie)
+    })
+    return rewriteResponse
+  }
 
   return supabaseResponse
 }

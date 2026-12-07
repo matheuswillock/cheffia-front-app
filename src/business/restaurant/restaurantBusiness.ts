@@ -1,14 +1,11 @@
 import { unauthorized } from "@/lib/utils";
 import { redirect } from "next/navigation";
-import useWebSocket from "@/hooks/useWebSocket";
 import { RegisterRestaurantFormData } from "@/types/formTypes";
 import { getRestaurantById, registerRestaurant } from "@/api/restaurant";
 import {verifySessionClient, createClient} from "@/utils/supabase/client";
 import { OutputGetRestaurantById } from "@/models/dtos/output/OutputGetRestaurantById";
 import { OutputRegisterRestaurant } from "@/models/dtos/output/OutputRegisterRestaurant";
 import { InputToRegisterRestaurant } from "@/models/dtos/input/InputToRegisterRestaurant";
-
-const API_URL_WEBSOCKET = process.env.NEXT_PUBLIC_API_URL_WEBSOCKET
 
 // TODO: Add infos completas de endereço: cep, cidade, estado, bairro, complemento;
 export const handleRegisterRestaurant = async (data: RegisterRestaurantFormData): Promise<OutputRegisterRestaurant> => {
@@ -46,12 +43,6 @@ export const handleGetRestaurantById = async (id: string): Promise<OutputGetRest
     // TODO: Redirect to error page;
     // redirect('/error');
   }
-}
-
-export const useRestaurantWebSocket = (restaurantId: string) => {
-  const { messages, sendMessage } = useWebSocket(`${API_URL_WEBSOCKET}/order-hub/connect/${restaurantId}/true`);
-
-  return { messages, sendMessage };
 }
 
 export const handleLogout = async () => {

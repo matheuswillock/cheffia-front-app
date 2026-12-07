@@ -1,5 +1,8 @@
 import type { SubscriptionPlan, SubscriptionStatus } from "@/generated/prisma/client"
 
+export const GRACE_PERIOD_DAYS = 7
+const GRACE_PERIOD_MS = GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000
+
 export type PlanInfo = {
   plan: SubscriptionPlan
   status: SubscriptionStatus
@@ -12,8 +15,17 @@ export type PlanGateRepository = {
 }
 
 export type PlanGateResult =
-  | { allowed: true; plan: SubscriptionPlan; status: SubscriptionStatus }
-  | { allowed: false; reason: "NO_SUBSCRIPTION" | "SUBSCRIPTION_INACTIVE" }
+  | {
+      allowed: true
+      plan: SubscriptionPlan
+      status: SubscriptionStatus
+      inGracePeriod?: boolean
+      graceEndsAt?: Date
+    }
+  | {
+      allowed: false
+      reason: "NO_SUBSCRIPTION" | "SUBSCRIPTION_INACTIVE" | "SUBSCRIPTION_READ_ONLY"
+    }
 
 export const PLAN_HIERARCHY: Record<SubscriptionPlan, number> = {
   basic: 0,
@@ -25,10 +37,15 @@ export function requiresPlan(requiredPlan: SubscriptionPlan, actualPlan: Subscri
   return PLAN_HIERARCHY[actualPlan] >= PLAN_HIERARCHY[requiredPlan]
 }
 
+export function getGraceEndsAt(currentPeriodEnd: Date): Date {
+  return new Date(currentPeriodEnd.getTime() + GRACE_PERIOD_MS)
+}
+
 export async function getRestaurantPlan(
   tenantId: string,
   restaurantId: string,
-  repository: PlanGateRepository
+  repository: PlanGateRepository,
+  now: Date = new Date(),
 ): Promise<PlanGateResult> {
   const subscription = await repository.findActiveSubscription(tenantId, restaurantId)
 
@@ -36,14 +53,28 @@ export async function getRestaurantPlan(
     return { allowed: false, reason: "NO_SUBSCRIPTION" }
   }
 
-  const activeStatuses: SubscriptionStatus[] = ["active", "past_due"]
-  if (!activeStatuses.includes(subscription.status)) {
-    return { allowed: false, reason: "SUBSCRIPTION_INACTIVE" }
+  if (subscription.status === "active") {
+    return {
+      allowed: true,
+      plan: subscription.plan,
+      status: subscription.status,
+      inGracePeriod: false,
+    }
   }
 
-  return {
-    allowed: true,
-    plan: subscription.plan,
-    status: subscription.status,
+  if (subscription.status === "past_due") {
+    const graceEndsAt = getGraceEndsAt(subscription.currentPeriodEnd)
+    if (now.getTime() <= graceEndsAt.getTime()) {
+      return {
+        allowed: true,
+        plan: subscription.plan,
+        status: subscription.status,
+        inGracePeriod: true,
+        graceEndsAt,
+      }
+    }
+    return { allowed: false, reason: "SUBSCRIPTION_READ_ONLY" }
   }
+
+  return { allowed: false, reason: "SUBSCRIPTION_INACTIVE" }
 }

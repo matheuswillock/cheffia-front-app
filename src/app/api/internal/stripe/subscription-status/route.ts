@@ -1,6 +1,7 @@
 import { requireRouteSession } from "@/server/auth/routeSession"
 import { jsonWithRequestId } from "@/server/ordering/requestContext"
 import { getPrismaClient } from "@/server/infra/prisma/client"
+import { getRestaurantPlan } from "@/business/billing/getRestaurantPlan"
 
 export const dynamic = "force-dynamic"
 
@@ -45,11 +46,18 @@ export async function GET(request: Request) {
     return jsonWithRequestId(request, { hasSubscription: false })
   }
 
+  const gate = await getRestaurantPlan(tenantId, restaurantId, {
+    findActiveSubscription: async () => subscription,
+  })
+
   return jsonWithRequestId(request, {
     hasSubscription: true,
     plan: subscription.plan,
     status: subscription.status,
     cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
     currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
+    inGracePeriod: gate.allowed ? Boolean(gate.inGracePeriod) : false,
+    graceEndsAt: gate.allowed && gate.graceEndsAt ? gate.graceEndsAt.toISOString() : null,
+    isReadOnly: !gate.allowed && gate.reason === "SUBSCRIPTION_READ_ONLY",
   })
 }

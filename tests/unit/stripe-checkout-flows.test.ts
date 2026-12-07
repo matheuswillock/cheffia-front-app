@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, mock, test } from "bun:test"
 
 let stripeEvent: Record<string, unknown> | null = null
-const subscriptionCreate = mock(async (args: unknown) => args)
+const subscriptionUpsert = mock(async (args: unknown) => args)
+const subscriptionEventFindUnique = mock(async () => null)
+const subscriptionEventCreate = mock(async (args: unknown) => args)
 const subscriptionUpdateMany = mock(async () => ({ count: 1 }))
 const stripeSessionCreate = mock(async () => ({ url: "https://checkout.stripe.com/cs_test" }))
 const stripeSubscriptionRetrieve = mock(async () => ({
@@ -23,8 +25,12 @@ const db = {
       billingCycle: "monthly",
       status: "active",
     })),
-    create: subscriptionCreate,
+    upsert: subscriptionUpsert,
     updateMany: subscriptionUpdateMany,
+  },
+  subscriptionEvent: {
+    findUnique: subscriptionEventFindUnique,
+    create: subscriptionEventCreate,
   },
 }
 
@@ -39,11 +45,21 @@ const stripe = {
   },
 }
 
-mock.module("@/server/auth/routeSession", () => ({
-  requireRouteSession: mock(async () => ({
-    ok: true,
-    user: { id: "user_owner", email: "owner@example.com" },
-  })),
+mock.module("@/utils/supabase/server", () => ({
+  createClient: async () => ({
+    auth: {
+      getUser: mock(async () => ({
+        data: { user: { id: "user_owner", email: "owner@example.com" } },
+        error: null,
+      })),
+      mfa: {
+        getAuthenticatorAssuranceLevel: mock(async () => ({
+          data: { currentLevel: "aal2", nextLevel: "aal2" },
+          error: null,
+        })),
+      },
+    },
+  }),
 }))
 mock.module("@/server/infra/prisma/client", () => ({ getPrismaClient: () => db }))
 mock.module("@/server/infra/stripe/client", () => ({ getStripeClient: () => stripe }))
@@ -69,7 +85,9 @@ afterEach(() => {
   stripeSessionCreate.mockClear()
   stripeSubscriptionRetrieve.mockClear()
   stripeSubscriptionUpdate.mockClear()
-  subscriptionCreate.mockClear()
+  subscriptionUpsert.mockClear()
+  subscriptionEventFindUnique.mockClear()
+  subscriptionEventCreate.mockClear()
   subscriptionUpdateMany.mockClear()
   db.subscription.findUnique.mockClear()
   stripeEvent = null
@@ -143,7 +161,7 @@ describe("Stripe checkout payment and plan-change behavior", () => {
     }))
 
     expect(response.status).toBe(200)
-    expect(subscriptionCreate).not.toHaveBeenCalled()
+    expect(subscriptionUpsert).not.toHaveBeenCalled()
 
     stripeEvent = {
       type: "checkout.session.async_payment_succeeded",
@@ -171,9 +189,9 @@ describe("Stripe checkout payment and plan-change behavior", () => {
     }))
 
     expect(paidResponse.status).toBe(200)
-    expect(subscriptionCreate).toHaveBeenCalledTimes(1)
-    const [created] = subscriptionCreate.mock.calls[0] as unknown as [{ data: Record<string, unknown> }]
-    expect(created.data).toMatchObject({
+    expect(subscriptionUpsert).toHaveBeenCalledTimes(1)
+    const [upserted] = subscriptionUpsert.mock.calls[0] as unknown as [{ create: Record<string, unknown> }]
+    expect(upserted.create).toMatchObject({
       tenantId: "tenant_1",
       restaurantId: "restaurant_1",
       plan: "basic",
