@@ -17,6 +17,7 @@ import SmoothForm, {
 import Badge from "@/components/smoothui/badge"
 import DotMorphButton from "@/components/smoothui/dot-morph-button"
 import { Button } from "@/components/ui/button"
+import { notify } from "@/lib/toast"
 import { Input } from "@/components/ui/input"
 import "./auth-form-a11y.css"
 
@@ -32,7 +33,6 @@ interface AuthFormProps {
 export function AuthForm({ initialMode, onSignIn, onSignUp, onRequestPasswordReset }: AuthFormProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [isRecoveringPassword, setIsRecoveringPassword] = useState(false)
-  const [recoverySubmitted, setRecoverySubmitted] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmation, setShowConfirmation] = useState(false)
   const isSignUp = mode === "sign-up"
@@ -52,31 +52,46 @@ export function AuthForm({ initialMode, onSignIn, onSignUp, onRequestPasswordRes
   ) as Record<string, string | undefined>
 
   const submitValidForm = async ({ email, password }: AuthFormValues) => {
-    form.clearErrors("root")
     try {
       if (isRecoveringPassword) {
         if (!onRequestPasswordReset) {
-          form.setError("root", { message: "A recuperação de senha está temporariamente indisponível. Tente novamente mais tarde." })
+          notify.error("A recuperação de senha está temporariamente indisponível. Tente novamente mais tarde.")
           return
         }
-        await onRequestPasswordReset(email.trim())
-        setRecoverySubmitted(true)
+        await notify.promise(
+          Promise.resolve(onRequestPasswordReset(email.trim())),
+          {
+            loading: "Enviando instruções…",
+            success: "Se houver uma conta associada a esse email, confira sua caixa de entrada para instruções de recuperação.",
+            error: "Não foi possível enviar as instruções agora. Tente novamente em instantes.",
+          },
+        )
         return
       }
       const credentials = { email: email.trim(), password }
       if (isSignUp) await onSignUp(credentials)
       else await onSignIn(credentials)
     } catch (error) {
-      form.setError("root", {
-        type: "server",
-        message: getAuthErrorMessage(error as { code?: unknown; status?: unknown; message?: unknown }, isSignUp ? "sign-up" : "sign-in"),
-      })
+      if (isRecoveringPassword) return
+      const authError = error as { code?: unknown; status?: unknown; message?: unknown }
+      const errorCode = typeof authError?.code === "string" ? authError.code.toLowerCase() : ""
+      if (isSignUp && errorCode === "email_confirmation_required") {
+        notify.info("Conta criada! Confirme seu email na caixa de entrada e depois faça login.", {
+          action: { label: "Ir para o login", onClick: () => switchMode("sign-in") },
+        })
+        return
+      }
+      const message = getAuthErrorMessage(authError, isSignUp ? "sign-up" : "sign-in")
+      if (isSignUp && ["user_already_exists", "email_exists"].includes(errorCode)) {
+        notify.error(message, { action: { label: "Ir para o login", onClick: () => switchMode("sign-in") } })
+        return
+      }
+      notify.error(message)
     }
   }
 
   const switchMode = (nextMode: AuthMode) => {
     setIsRecoveringPassword(false)
-    setRecoverySubmitted(false)
     setMode(nextMode)
     form.clearErrors()
     form.setValue("confirmPassword", "", { shouldValidate: false })
@@ -161,17 +176,15 @@ export function AuthForm({ initialMode, onSignIn, onSignUp, onRequestPasswordRes
                <SmoothFormMessage className="rounded-md bg-destructive px-3 py-2 font-inter text-sm leading-snug text-destructive-foreground" />
             </SmoothFormField>}
 
-            {!isRecoveringPassword && !isSignUp && <button type="button" onClick={() => { setIsRecoveringPassword(true); setRecoverySubmitted(false); form.clearErrors(); }} className="justify-self-start text-sm font-semibold text-primary underline-offset-4 hover:underline">Esqueceu sua senha?</button>}
+            {!isRecoveringPassword && !isSignUp && <button type="button" onClick={() => { setIsRecoveringPassword(true); form.clearErrors(); }} className="justify-self-start text-sm font-semibold text-primary underline-offset-4 hover:underline">Esqueceu sua senha?</button>}
 
-            {form.formState.errors.root?.message && <p role="alert" className="rounded-md bg-destructive px-3 py-2 font-inter text-sm leading-snug text-destructive-foreground">{form.formState.errors.root.message}</p>}
-            {recoverySubmitted && <p role="status" className="font-inter text-sm text-foreground-default">Se houver uma conta associada a esse email, confira sua caixa de entrada para instruções de recuperação.</p>}
-            {!recoverySubmitted && <Button type="submit" loading={isSubmitting} loadingLabel={isRecoveringPassword ? "Enviando..." : isSignUp ? "Criando conta..." : "Entrando..."} className="group h-12 w-full font-inter text-sm font-semibold active:scale-[0.96]">
+            <Button type="submit" loading={isSubmitting} loadingLabel={isRecoveringPassword ? "Enviando..." : isSignUp ? "Criando conta..." : "Entrando..."} className="group h-12 w-full font-inter text-sm font-semibold active:scale-[0.96]">
               {isRecoveringPassword ? "Enviar instruções" : isSignUp ? "Criar minha conta" : "Entrar no app"}
               {!isSubmitting && <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" aria-hidden="true" />}
-            </Button>}
+            </Button>
           </SmoothForm>
 
-          {isRecoveringPassword && <button type="button" onClick={() => { setIsRecoveringPassword(false); setRecoverySubmitted(false); form.clearErrors(); }} className="mt-8 block w-full text-center text-sm font-semibold text-primary underline-offset-4 hover:underline">Voltar para entrar</button>}
+          {isRecoveringPassword && <button type="button" onClick={() => { setIsRecoveringPassword(false); form.clearErrors(); }} className="mt-8 block w-full text-center text-sm font-semibold text-primary underline-offset-4 hover:underline">Voltar para entrar</button>}
            <p className="mt-8 text-center font-inter text-xs leading-relaxed text-foreground-default/70">
              Ao continuar, você concorda com os <span className="text-primary">Termos de Serviço</span> e a <span className="text-primary">Política de Privacidade</span> da Cheffia.
              <span className="mt-1 block">Documentos ainda não disponíveis.</span>

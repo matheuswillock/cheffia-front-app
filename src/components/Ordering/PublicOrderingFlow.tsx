@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react"
 import type { PublicMenu } from "@/business/order/publicMenu"
 import type { OrderStatus } from "@/business/order/orderState"
 import { useOrderRealtime } from "@/hooks/useOrderRealtime"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type CartLine = {
   menuItemId: string
@@ -33,6 +34,7 @@ export function PublicOrderingFlow({ restaurantSlug }: { restaurantSlug: string 
   const [selectedModifiers, setSelectedModifiers] = useState<Record<string, string[]>>({})
   const [order, setOrder] = useState<PublicOrderResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const orderId = order?.orderId
@@ -248,7 +250,7 @@ export function PublicOrderingFlow({ restaurantSlug }: { restaurantSlug: string 
   }
 
   if (loading) return <p role="status">Carregando cardápio…</p>
-  if (!menu) return <p role="alert">{error ?? "Cardápio indisponível."}</p>
+  if (!menu) return <p>{error ?? "Cardápio indisponível."}</p>
 
   return (
     <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-[1fr_22rem]">
@@ -350,7 +352,6 @@ export function PublicOrderingFlow({ restaurantSlug }: { restaurantSlug: string 
             )}
           </div>
         )}
-        {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       </aside>
     </main>
   )

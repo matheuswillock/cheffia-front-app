@@ -1,12 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 import { createClient } from "@/utils/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type TotpFactor = {
   id: string
@@ -27,6 +28,7 @@ export function MfaSecurityManager() {
   const [pending, setPending] = useState<PendingEnrollment | null>(null)
   const [code, setCode] = useState("")
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
 
   const loadFactors = useCallback(async () => {
     setLoading(true)
@@ -87,12 +89,12 @@ export function MfaSecurityManager() {
       })
       if (verifyError) {
         setError(verifyError.message)
-        toast.error("Código inválido. Verifique o aplicativo autenticador.")
+        notify.error("Código inválido. Verifique o aplicativo autenticador.")
         return
       }
       setPending(null)
       setCode("")
-      toast.success("Autenticação em dois fatores ativada.")
+      notify.success("Autenticação em dois fatores ativada.")
       await loadFactors()
     } finally {
       setBusy(false)
@@ -107,10 +109,10 @@ export function MfaSecurityManager() {
       const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId })
       if (unenrollError) {
         setError(unenrollError.message)
-        toast.error("Não foi possível remover o fator MFA.")
+        notify.error("Não foi possível remover o fator MFA.")
         return
       }
-      toast.success("Fator MFA removido.")
+      notify.success("Fator MFA removido.")
       await loadFactors()
     } finally {
       setBusy(false)
@@ -126,11 +128,6 @@ export function MfaSecurityManager() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
 
         {loading ? (
           <p className="text-sm text-muted-foreground">Carregando configuração de segurança...</p>

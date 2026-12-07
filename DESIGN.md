@@ -192,6 +192,13 @@ As formas são suaves e precisas. Use os raios definidos para cada componente no
 - **Style:** rótulos em Inter Tight e estrutura de baixo ruído. O verde só marca seção atual, foco ou ação que move o usuário adiante.
 - **Mobile:** navegação deve conservar área de toque e foco explícito; o menu da landing pode ocupar o viewport, mas fluxos operacionais devem preferir caminhos curtos e persistentes.
 
+### Toast (feedback global)
+- **Rule (obrigatória):** todo alerta, erro, progresso (loading/promise) e confirmação de sucesso ou informação de operação DEVE usar o [Smooth UI Toast](https://smoothui.dev/docs/primitives/toast), sempre pelo helper `notify` de `src/lib/toast.ts` (`success`, `error`, `info`, `promise`, `dismiss`). Componentes não importam a primitiva diretamente nem criam caixas de erro inline (`role="alert"` com `bg-destructive`).
+- **Exceção:** validação de campo permanece inline (`SmoothFormMessage`, ligada ao campo). Estados vazios/persistentes de página (ex.: cardápio indisponível) continuam como conteúdo da página, além do toast.
+- **Implementação:** `src/components/smoothui/toast` (adaptado do Smooth UI, base Sonner) montado uma única vez em `src/app/layout.tsx`. Usa tokens Cheffia (`background-default`, `border-default`, `foreground-default`, `primary`, `destructive`, Inter Tight), posição `top-center`, até 3 visíveis, botão de fechar e duração de 6s.
+- **Uso:** erros recorrentes usam `id` estável (hook `useErrorToast`) para não empilhar; ações de uma etapa seguinte usam `action` (ex.: "Ir para o login"); operações assíncronas usam `notify.promise` (loading → sucesso/erro).
+- **Acessibilidade / movimento:** toasts são anunciados em região `aria-live`; com `prefers-reduced-motion: reduce` transições e animações são desativadas (`.cheffia-toaster` em `globals.css`).
+
 ### Status operacional
 - **Character:** estado compreensível em uma leitura curta.
 - **Rule:** status combina texto, ícone quando útil e cor semântica. Nunca comunicar um estágio de pedido apenas pela cor.

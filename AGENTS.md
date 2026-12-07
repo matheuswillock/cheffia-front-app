@@ -37,6 +37,13 @@
 - Separe os resultados: critique recomenda; audit relata defeitos de implementação; detector identifica padrões conhecidos; Browser Harness verifica a página real. Registre achados, correções e evidência de verificação. Se uma etapa não puder ser executada, informe a limitação em vez de declarar aprovação.
 - Ao criar ou atualizar os contextos, use Impeccable `init` para contexto de produto e `document` para registrar/refrescar o sistema visual; revise toda saída contra as fontes autoritativas antes de aceitar. Não assuma que uma skill, arquivo gerado ou instalação existe: confirme no checkout/sessão.
 
+## Feedback ao usuário: Toast obrigatório
+
+- Todo feedback de alerta, erro, progresso (loading/promise) e sucesso/confirmação deve usar o componente [Toast | Smooth UI](https://smoothui.dev/docs/primitives/toast), através do helper de toast do projeto. Não crie alertas inline (`role="alert"` com caixa vermelha), `window.alert`, banners ad hoc nem `console` como único canal de feedback ao usuário.
+- Ações assíncronas (submit, checkout, cancelamento, salvar, excluir etc.) usam o toast em modo promise (loading → sucesso/erro).
+- Mensagens de validação de campo continuam inline junto ao campo (`SmoothFormMessage`); o toast cobre erros globais, resultado de operações e confirmações.
+- Ao criar ou alterar uma tela, use o helper existente, respeite `prefers-reduced-motion` e escreva testes que verifiquem o toast exibido. Mantenha `DESIGN.md` coerente com o uso do componente.
+
 ## Idealização sem variante Figma e reuso Smooth UI
 
 - Quando a tela ou variante não existir no Figma, siga em modo de proposta: leia o `PRODUCT.md`, `DESIGN.md`, instruções locais da feature, rotas e componentes existentes; identifique público, tarefa, conteúdo confirmado, estados, breakpoints e restrições. Use Impeccable `shape` para fechar o problema/escopo quando necessário e `critique` para produzir opções e trade-offs sem alterar código. Use Taste para superfícies de marketing/redesign que pertençam ao seu escopo; não aplique convenções de landing page a fluxos operacionais. Entregue a direção como proposta explicitamente não validada pelo Figma e obtenha aprovação antes da implementação.

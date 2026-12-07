@@ -107,6 +107,10 @@ migrations automáticas, conecte o repositório ao Supabase GitHub Integration,
 use `supabase/` como working directory e configure o deploy de produção para a
 branch `main`.
 
+### Feedback ao usuário (toasts)
+
+Todos os alertas, erros, progresso (loading/promise) e sucessos usam o [Smooth UI Toast](https://smoothui.dev/docs/primitives/toast) por meio do helper `notify` (`src/lib/toast.ts`); o `Toaster` é montado uma vez em `src/app/layout.tsx`. Validação de campo continua inline. Detalhes em `DESIGN.md` (seção Toast). Testes de componente renderizam `<Toaster />` junto do componente.
+
 ## 📦 Estrutura do Projeto
 
 O projeto segue a estrutura padrão do Next.js 15 com App Router, organizado da seguinte forma:
