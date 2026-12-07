@@ -89,6 +89,16 @@ enum SubscriptionStatus {
   @@map("subscription_status")
 }
 
+enum InviteStatus {
+  pending
+  accepted
+  revoked
+  expired
+  superseded
+
+  @@map("invite_status")
+}
+
 enum ReservationStatus {
   pending
   confirmed
@@ -125,6 +135,7 @@ model Tenant {
   auditLogs              AuditLog[]
   subscriptions          Subscription[]
   subscriptionEvents     SubscriptionEvent[]
+  invites                RestaurantInvite[]
   reservations           Reservation[]
 
   @@map("tenants")
@@ -159,6 +170,7 @@ model Restaurant {
   auditLogs              AuditLog[]
   subscription           Subscription?
   subscriptionEvents     SubscriptionEvent[]
+  invites                RestaurantInvite[]
   reservations           Reservation[]
 
   @@unique([tenantId, id], map: "restaurants_tenant_id_uk")
@@ -499,6 +511,7 @@ model AuditLog {
   outcome      String   @db.Text
   metadata     Json?
   requestId    String?  @map("request_id") @db.Text
+  retainUntil  DateTime @default(dbgenerated("(now() + interval '5 years')")) @map("retain_until") @db.Timestamptz(6)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -549,6 +562,29 @@ model SubscriptionEvent {
 
   @@index([tenantId, restaurantId, createdAt], map: "subscription_events_tenant_restaurant_created_idx")
   @@map("subscription_events")
+}
+
+model RestaurantInvite {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String         @map("tenant_id") @db.Uuid
+  restaurantId    String         @map("restaurant_id") @db.Uuid
+  email           String         @db.Text
+  role            MembershipRole
+  tokenHash       String         @unique @map("token_hash") @db.Text
+  status          InviteStatus   @default(pending)
+  invitedByUserId String         @map("invited_by_user_id") @db.Uuid
+  expiresAt       DateTime       @map("expires_at") @db.Timestamptz(6)
+  acceptedAt      DateTime?      @map("accepted_at") @db.Timestamptz(6)
+  revokedAt       DateTime?      @map("revoked_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, restaurantId, status], map: "restaurant_invites_tenant_restaurant_status_idx")
+  @@index([tenantId, restaurantId, email], map: "restaurant_invites_tenant_restaurant_email_idx")
+  @@map("restaurant_invites")
 }
 
 model Reservation {
