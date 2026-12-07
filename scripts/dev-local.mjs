@@ -39,7 +39,7 @@ export function shouldStartStripeListen(env = process.env) {
   return env.CHEFFIA_SKIP_STRIPE_LISTEN !== "1"
 }
 
-function prefixStream(stream, prefix, target) {
+export function prefixStream(stream, prefix, target) {
   if (!stream) return
   let buffer = ""
   stream.on("data", (chunk) => {
@@ -55,16 +55,25 @@ function prefixStream(stream, prefix, target) {
   })
 }
 
-function startDev() {
-  const rawArgs = process.argv.slice(2)
+export function startDev({
+  argv = process.argv.slice(2),
+  env = process.env,
+  spawnFn = spawn,
+  spawnSyncFn = spawnSync,
+  stdout = process.stdout,
+  stderr = process.stderr,
+  logger = console,
+  onSignal = (sig, fn) => process.on(sig, fn),
+  exit = (code) => process.exit(code),
+} = {}) {
   const extraArgs =
-    rawArgs[0] === "next" && rawArgs[1] === "dev" ? rawArgs.slice(2) : rawArgs
+    argv[0] === "next" && argv[1] === "dev" ? argv.slice(2) : argv
   const port = parseDevPort(extraArgs)
 
-  const nextProcess = spawn("bunx", ["next", "dev", ...extraArgs], {
+  const nextProcess = spawnFn("bunx", ["next", "dev", ...extraArgs], {
     stdio: "inherit",
     env: {
-      ...process.env,
+      ...env,
       NODE_TLS_REJECT_UNAUTHORIZED: "0",
       NODE_ENV: "development",
     },
@@ -72,26 +81,26 @@ function startDev() {
 
   let stripeProcess = null
 
-  if (shouldStartStripeListen(process.env)) {
-    const check = spawnSync("which", ["stripe"], { stdio: "ignore" })
+  if (shouldStartStripeListen(env)) {
+    const check = spawnSyncFn("which", ["stripe"], { stdio: "ignore" })
     if (check.status === 0) {
       const listenArgs = buildStripeListenArgs(port)
-      console.log(`[stripe] Starting webhook listener -> localhost:${port}/api/internal/stripe/webhook`)
-      stripeProcess = spawn("stripe", listenArgs, {
+      logger.log(`[stripe] Starting webhook listener -> localhost:${port}/api/internal/stripe/webhook`)
+      stripeProcess = spawnFn("stripe", listenArgs, {
         stdio: ["ignore", "pipe", "pipe"],
-        env: process.env,
+        env,
       })
-      prefixStream(stripeProcess.stdout, "[stripe]", process.stdout)
-      prefixStream(stripeProcess.stderr, "[stripe]", process.stderr)
+      prefixStream(stripeProcess.stdout, "[stripe]", stdout)
+      prefixStream(stripeProcess.stderr, "[stripe]", stderr)
       stripeProcess.on("exit", (code) => {
         if (code !== null && code !== 0) {
-          console.warn(
+          logger.warn(
             `[stripe] stripe listen exited with code ${code}. If not authenticated, run 'stripe login'.`
           )
         }
       })
     } else {
-      console.warn("[stripe] Stripe CLI not found; skipping automatic webhook listener.")
+      logger.warn("[stripe] Stripe CLI not found; skipping automatic webhook listener.")
     }
   }
 
@@ -104,15 +113,17 @@ function startDev() {
     }
   }
 
-  process.on("SIGINT", () => shutdown("SIGINT"))
-  process.on("SIGTERM", () => shutdown("SIGTERM"))
+  onSignal("SIGINT", () => shutdown("SIGINT"))
+  onSignal("SIGTERM", () => shutdown("SIGTERM"))
 
   nextProcess.on("exit", (code) => {
     if (stripeProcess && !stripeProcess.killed) {
       stripeProcess.kill("SIGTERM")
     }
-    process.exit(code ?? 0)
+    exit(code ?? 0)
   })
+
+  return { nextProcess, stripeProcess, shutdown }
 }
 
 const isEntrypoint =
