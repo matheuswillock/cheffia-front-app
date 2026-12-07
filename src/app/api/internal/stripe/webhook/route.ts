@@ -2,7 +2,7 @@ import Stripe from "stripe"
 import { getStripeClient } from "@/server/infra/stripe/client"
 import { getPrismaClient } from "@/server/infra/prisma/client"
 import { createSubscriptionRepository } from "@/server/billing/subscriptionRepository"
-import { addBillingCycleEndDate, resolvePriceId } from "@/server/infra/stripe/prices"
+import { addBillingCycleEndDate, resolvePriceFromStripe } from "@/server/infra/stripe/prices"
 import { withRequestId } from "@/server/ordering/requestContext"
 import type { Prisma, SubscriptionStatus } from "@/generated/prisma/client"
 
@@ -51,7 +51,7 @@ async function handleSubscriptionEvent(
   }
 
   const priceId = item.price.id
-  const resolved = resolvePriceId(priceId)
+  const resolved = await resolvePriceFromStripe(item.price)
   if (!resolved) {
     console.error(`[stripe/webhook] unknown price ID: ${priceId} on subscription ${subscription.id}`)
     return
