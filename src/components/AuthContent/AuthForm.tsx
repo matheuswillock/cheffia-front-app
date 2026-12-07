@@ -101,22 +101,22 @@ export function AuthForm({ initialMode, onSignIn, onSignUp, onRequestPasswordRes
 
   return (
     <main className="auth-page grid min-h-svh w-full bg-background-default lg:grid-cols-[minmax(0,1.08fr)_minmax(420px,0.92fr)]">
-      <section className="hidden min-h-svh flex-col justify-between gap-6 bg-background-missionAndValues px-6 py-7 sm:px-10 sm:py-9 lg:flex lg:px-12 lg:py-10 xl:px-16">
+      <section className="hidden min-h-svh flex-col justify-between gap-4 bg-background-missionAndValues px-6 py-7 sm:px-10 sm:py-8 lg:flex lg:px-12 lg:py-8 xl:px-16">
         <div className="flex items-center justify-between">
           <Image src="/assets/Icons/logo-horizontal.svg" alt="Marca Cheffia" width={160} height={44} priority className="h-10 w-auto sm:h-11" />
           <span className="hidden font-inter text-xs font-medium uppercase tracking-[0.18em] text-foreground-default/55 sm:block">Gestão à mesa</span>
         </div>
-        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center py-8 lg:py-10">
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center py-4 lg:py-6">
           <DotMorphButton
             label="Feito para quem faz acontecer"
             onClick={() => document.querySelector<HTMLInputElement>('.auth-page input[name="email"]')?.focus()}
-            className="mb-5 -ml-3 min-h-11 w-fit self-start gap-2 px-3 font-inter text-xs font-semibold uppercase tracking-[0.16em] text-foreground-default hover:bg-foreground-default/5 hover:text-foreground-default"
+            className="mb-4 -ml-3 min-h-11 w-fit self-start gap-2 px-3 font-inter text-xs font-semibold uppercase tracking-[0.16em] text-foreground-default hover:bg-foreground-default/5 hover:text-foreground-default"
           />
-          <h1 className="max-w-2xl font-clash text-[32px] font-semibold leading-none text-foreground-default sm:text-h1 [text-wrap:balance]">
+          <h1 className="max-w-xl font-clash text-[32px] font-semibold leading-none text-foreground-default sm:text-h1 [text-wrap:balance]">
             Da mesa à cozinha,<br />tudo no mesmo<br className="hidden sm:block" /> <span className="text-primary">ritmo.</span>
           </h1>
-          <p className="mt-5 max-w-lg font-inter text-base leading-relaxed text-foreground-default/70 sm:mt-6 sm:text-lg [text-wrap:pretty]">Organize o atendimento, dê contexto para a equipe e acompanhe cada pedido sem perder o fio da operação.</p>
-          <figure className="relative mt-8 aspect-[1.75/1] w-full overflow-hidden bg-background-card sm:mt-9">
+          <p className="mt-4 max-w-lg font-inter text-base leading-relaxed text-foreground-default/70 sm:mt-5 sm:text-lg [text-wrap:pretty]">Organize o atendimento, dê contexto para a equipe e acompanhe cada pedido sem perder o fio da operação.</p>
+          <figure className="relative mt-6 aspect-[1.75/1] max-h-[290px] w-full overflow-hidden bg-background-card sm:mt-7">
             <Image src="/assets/images/auth-chef-plating.webp" alt="Chef finalizando pratos em uma cozinha" fill sizes="(min-width: 1280px) 44vw, 48vw" className="object-cover object-center" />
             <Badge variant="outline" className="absolute bottom-3 right-3 max-w-[65%] whitespace-normal border-foreground-default/80 bg-transparent px-3 py-2 font-inter text-xs font-medium uppercase leading-tight tracking-[0.04em] text-foreground-default [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] sm:bottom-4 sm:right-4">
               NOS BASTIDORES, TUDO SE CONECTA.
@@ -126,7 +126,7 @@ export function AuthForm({ initialMode, onSignIn, onSignUp, onRequestPasswordRes
         <p className="font-inter text-xs text-foreground-default/50">© 2026 Cheffia <span className="mx-2 text-primary">/</span> Mais presença. Menos ruído.</p>
       </section>
 
-      <section className="relative flex min-h-svh items-center justify-center px-6 pb-10 pt-24 sm:px-10 sm:pb-12 lg:border-l lg:border-border-default lg:px-12 lg:py-16">
+      <section className="relative flex min-h-svh items-center justify-center px-6 pb-10 pt-24 sm:px-10 sm:pb-12 lg:border-l lg:border-border-default lg:px-12 lg:py-10">
         <Link href="/" className="absolute left-6 top-6 inline-flex min-h-11 items-center gap-2 font-inter text-sm text-foreground-default/60 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:left-10 lg:left-12 lg:top-7">
           <ArrowLeft size={18} aria-hidden="true" />
           Voltar ao site
