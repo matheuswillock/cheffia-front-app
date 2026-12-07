@@ -10,6 +10,9 @@ export const STRIPE_WEBHOOK_EVENTS = [
   "checkout.session.async_payment_succeeded",
 ]
 
+const ANSI_ESCAPE_RE = /\u001b\[[0-9;]*m/g
+const LOCAL_URL_PORT_RE = /-\s*Local:\s*https?:\/\/[^:\s]+:(\d+)/i
+
 export function parseDevPort(args) {
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]
@@ -22,6 +25,13 @@ export function parseDevPort(args) {
     }
   }
   return "3000"
+}
+
+export function extractNextDevPort(text) {
+  if (!text) return null
+  const clean = text.replace(ANSI_ESCAPE_RE, "")
+  const match = clean.match(LOCAL_URL_PORT_RE)
+  return match?.[1] ?? null
 }
 
 export function buildStripeListenArgs(port) {
@@ -68,10 +78,10 @@ export function startDev({
 } = {}) {
   const extraArgs =
     argv[0] === "next" && argv[1] === "dev" ? argv.slice(2) : argv
-  const port = parseDevPort(extraArgs)
+  const fallbackPort = parseDevPort(extraArgs)
 
   const nextProcess = spawnFn("bunx", ["next", "dev", ...extraArgs], {
-    stdio: "inherit",
+    stdio: ["inherit", "pipe", "pipe"],
     env: {
       ...env,
       NODE_TLS_REJECT_UNAUTHORIZED: "0",
@@ -80,29 +90,51 @@ export function startDev({
   })
 
   let stripeProcess = null
+  let stripeStarted = false
 
-  if (shouldStartStripeListen(env)) {
-    const check = spawnSyncFn("which", ["stripe"], { stdio: "ignore" })
-    if (check.status === 0) {
-      const listenArgs = buildStripeListenArgs(port)
-      logger.log(`[stripe] Starting webhook listener -> localhost:${port}/api/internal/stripe/webhook`)
-      stripeProcess = spawnFn("stripe", listenArgs, {
-        stdio: ["ignore", "pipe", "pipe"],
-        env,
-      })
-      prefixStream(stripeProcess.stdout, "[stripe]", stdout)
-      prefixStream(stripeProcess.stderr, "[stripe]", stderr)
-      stripeProcess.on("exit", (code) => {
-        if (code !== null && code !== 0) {
-          logger.warn(
-            `[stripe] stripe listen exited with code ${code}. If not authenticated, run 'stripe login'.`
-          )
-        }
-      })
-    } else {
-      logger.warn("[stripe] Stripe CLI not found; skipping automatic webhook listener.")
-    }
+  const startStripe = (port) => {
+    if (stripeStarted) return
+    stripeStarted = true
+    const listenArgs = buildStripeListenArgs(port)
+    logger.log(`[stripe] Starting webhook listener -> localhost:${port}/api/internal/stripe/webhook`)
+    stripeProcess = spawnFn("stripe", listenArgs, {
+      stdio: ["ignore", "pipe", "pipe"],
+      env,
+    })
+    prefixStream(stripeProcess.stdout, "[stripe]", stdout)
+    prefixStream(stripeProcess.stderr, "[stripe]", stderr)
+    stripeProcess.on("exit", (code) => {
+      if (code !== null && code !== 0) {
+        logger.warn(
+          `[stripe] stripe listen exited with code ${code}. If not authenticated, run 'stripe login'.`
+        )
+      }
+    })
   }
+
+  const stripeEnabled =
+    shouldStartStripeListen(env) &&
+    spawnSyncFn("which", ["stripe"], { stdio: "ignore" }).status === 0
+
+  if (shouldStartStripeListen(env) && !stripeEnabled) {
+    logger.warn("[stripe] Stripe CLI not found; skipping automatic webhook listener.")
+  }
+
+  nextProcess.stdout?.on("data", (chunk) => {
+    stdout.write(chunk)
+    if (!stripeEnabled || stripeStarted) return
+    const text = chunk.toString()
+    const detectedPort = extractNextDevPort(text)
+    if (detectedPort) {
+      startStripe(detectedPort)
+    } else if (/Ready in\s/i.test(text.replace(ANSI_ESCAPE_RE, ""))) {
+      startStripe(fallbackPort)
+    }
+  })
+
+  nextProcess.stderr?.on("data", (chunk) => {
+    stderr.write(chunk)
+  })
 
   const shutdown = (signal) => {
     if (stripeProcess && !stripeProcess.killed) {

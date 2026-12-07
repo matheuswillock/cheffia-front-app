@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events"
 import { describe, expect, mock, test } from "bun:test"
 import {
   buildStripeListenArgs,
+  extractNextDevPort,
   parseDevPort,
   prefixStream,
   shouldStartStripeListen,
@@ -71,7 +72,14 @@ describe("dev-local script helpers", () => {
     expect(chunks).toEqual(["[stripe] line one\n", "[stripe] line two\n", "[stripe] trailing\n"])
   })
 
-  test("startDev spawns next dev and stripe listen when CLI is present", () => {
+  test("extractNextDevPort parses the actual bound port from Next.js stdout (including ANSI codes)", () => {
+    expect(extractNextDevPort("   - Local:        http://localhost:3001")).toBe("3001")
+    expect(extractNextDevPort("\u001b[32m- Local:\u001b[39m http://127.0.0.1:4123")).toBe("4123")
+    expect(extractNextDevPort("   - Network:      http://192.168.15.10:3001")).toBeNull()
+    expect(extractNextDevPort("Ready in 1460ms")).toBeNull()
+  })
+
+  test("startDev spawns stripe listen on the actual port detected from next dev stdout", () => {
     const nextChild = makeFakeChild()
     const stripeChild = makeFakeChild()
     const spawnFn = mock((cmd: string, _args?: string[]) => (cmd === "bunx" ? nextChild : stripeChild))
@@ -81,7 +89,7 @@ describe("dev-local script helpers", () => {
     const logger = { log: mock(() => {}), warn: mock(() => {}) }
 
     startDev({
-      argv: ["next", "dev", "-p", "3005"],
+      argv: ["next", "dev"],
       env: { NODE_ENV: "development" },
       spawnFn: spawnFn as never,
       spawnSyncFn: spawnSyncFn as never,
@@ -94,10 +102,23 @@ describe("dev-local script helpers", () => {
       exit: exit as never,
     })
 
-    expect(spawnFn).toHaveBeenCalledTimes(2)
+    // Only next dev is spawned initially; stripe listen waits for the actual bound port
+    expect(spawnFn).toHaveBeenCalledTimes(1)
     expect(spawnFn.mock.calls[0]?.[0]).toBe("bunx")
-    expect(spawnFn.mock.calls[0]?.[1]).toEqual(["next", "dev", "-p", "3005"])
+    expect(spawnFn.mock.calls[0]?.[1]).toEqual(["next", "dev"])
+
+    // Next.js falls back to 3001 and prints it
+    nextChild.stdout.emit("data", Buffer.from("⚠ Port 3000 is in use, trying 3001 instead.\n"))
+    expect(spawnFn).toHaveBeenCalledTimes(1)
+
+    nextChild.stdout.emit("data", Buffer.from("   - Local:        http://localhost:3001\n"))
+    expect(spawnFn).toHaveBeenCalledTimes(2)
     expect(spawnFn.mock.calls[1]?.[0]).toBe("stripe")
+    expect(spawnFn.mock.calls[1]?.[1]).toContain("localhost:3001/api/internal/stripe/webhook")
+
+    // Emitting again does not spawn a second listener
+    nextChild.stdout.emit("data", Buffer.from("   - Local:        http://localhost:3001\n"))
+    expect(spawnFn).toHaveBeenCalledTimes(2)
 
     stripeChild.emit("exit", 1)
     expect(logger.warn).toHaveBeenCalled()
