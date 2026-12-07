@@ -10,4 +10,4 @@ Use the matching gstack skill for the task rather than improvising a workflow:
 - `/ship` to prepare and publish a change; `/land-and-deploy` to merge and verify deployment.
 - `/context-save` and `/context-restore` for gstack session continuity.
 
-Keep project-specific rules and the user's requested scope authoritative. Verify results with fresh evidence before reporting completion.
+Keep project-specific rules (`AGENTS.md`) and the user's requested scope authoritative. Read `PRODUCT.md`, `DESIGN.md`, `README.md`, `docs/architecture/`, and `docs/runbooks/` in the current checkout before planning or modifying code, and update the relevant docs whenever behavior or setup changes. Verify results with fresh evidence before reporting completion.

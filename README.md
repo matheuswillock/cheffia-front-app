@@ -12,7 +12,8 @@ O projeto está atualmente deployado na Vercel e pode ser acessado em: [cheffia.
 
 - Bun 1.4+
 - CLI do Supabase autenticada para desenvolvimento local e migrations
-- Acesso às variáveis Supabase do ambiente (nunca versionar credenciais)
+- Stripe CLI autenticada (`stripe login`) para encaminhar webhooks locais automaticamente no `bun run dev`
+- Acesso às variáveis Supabase e Stripe do ambiente (nunca versionar credenciais)
 
 ### Instalação
 
@@ -40,7 +41,9 @@ bun run db:verify
 bun run dev
 ```
 
-O projeto estará disponível em [http://localhost:3000](http://localhost:3000)
+O `bun run dev` executa [`scripts/dev-local.mjs`](scripts/dev-local.mjs), iniciando o Next.js em [http://localhost:3000](http://localhost:3000) junto com o `stripe listen` para encaminhar os webhooks locais da Stripe automaticamente (para pular o listener, use `CHEFFIA_SKIP_STRIPE_LISTEN=1 bun run dev`).
+
+Mais detalhes da integração de pagamentos em [`docs/architecture/stripe-billing.md`](docs/architecture/stripe-billing.md).
 
 ### Instalação Global do shadcn
 

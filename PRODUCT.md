@@ -121,9 +121,9 @@ Setup: R$ 0 (onboarding gratuito). Sem trial. Sem reembolso no cancelamento.
 - Gestão de mesas e QR codes pelo restaurante
 - Cobertura: unit 91%, frontend 91%, E2E 100%
 
-### Fase 2 — Auth + Assinatura 🔄 em andamento (`feature/m4-auth-assinatura`)
+### Fase 2 — Auth + Assinatura ✅ implementada na `develop`
 - Autenticação de restaurantes (Supabase Auth — cadastro, login, reset)
-- Stripe Billing: assinatura dos planos Básico (R$99) e Pro (R$149)
+- Stripe Billing: assinatura dos planos Básico (R$99), Pro (R$149) e Complete (R$249) com resolução dinâmica via `lookup_key` (ver `docs/architecture/stripe-billing.md`)
 - Pagamento: cartão recorrente + PIX de ciclo único
 - Feature gating por plano (Pro habilita reservas)
 - Onboarding do restaurante via Stripe Connect (`accounts.create`)

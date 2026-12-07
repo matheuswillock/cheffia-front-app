@@ -1,5 +1,15 @@
 # Cheffia — instruções de desenvolvimento
 
+## Documentação obrigatória do projeto
+
+- Antes de planejar, alterar código ou responder sobre comportamento do sistema, leia as documentações versionadas do projeto no checkout atual (não confie em memória ou resumos):
+  - `PRODUCT.md`: visão do produto, planos, preços, fases e escopo do MVP.
+  - `DESIGN.md`: tokens visuais, tipografia, espaçamentos e regras de UI alinhadas ao Figma.
+  - `README.md`: setup local, scripts, pré-requisitos e fluxo de branches/deploy.
+  - `docs/architecture/`: arquitetura técnica (`stripe-billing.md`, `async-work-and-queues.md`, `database-migrations.md`, `ci-cd.md`).
+  - `docs/runbooks/`: procedimentos operacionais e checklists de release (`mvp-ordering.md`, `release-hardening.md`).
+- Ao alterar comportamento, arquitetura, fluxo local ou variáveis de ambiente, atualize a documentação correspondente no mesmo change set.
+
 ## Marca e identidade visual
 
 - Preserve a identidade visual oficial do Cheffia: use os logos, ícones e demais assets de marca existentes no projeto.
