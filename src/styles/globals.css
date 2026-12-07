@@ -127,3 +127,11 @@ textarea {
     @apply bg-background-default text-foreground-default;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .cheffia-toaster [data-sonner-toast],
+  .cheffia-toaster [data-sonner-toast] * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return jsonWithRequestId(request, { code: "INVALID_JSON" }, { status: 400 })
   }
 
-  const { name, slug } = body as Record<string, unknown>
+  const { name, slug, cep, address, addressNumber, phoneNumber, ownerFullName, document } = body as Record<string, unknown>
   if (typeof name !== "string" || typeof slug !== "string") {
     return jsonWithRequestId(request, { code: "INVALID_ONBOARDING_PAYLOAD" }, { status: 400 })
   }
@@ -27,6 +27,12 @@ export async function POST(request: Request) {
         userId: session.user.id,
         name,
         slug,
+        cep: typeof cep === "string" ? cep : undefined,
+        address: typeof address === "string" ? address : undefined,
+        addressNumber: typeof addressNumber === "string" ? addressNumber : undefined,
+        phoneNumber: typeof phoneNumber === "string" ? phoneNumber : undefined,
+        ownerFullName: typeof ownerFullName === "string" ? ownerFullName : undefined,
+        document: typeof document === "string" ? document : undefined,
         requestId: getRequestId(request.headers),
       },
       createOnboardingRepository(),

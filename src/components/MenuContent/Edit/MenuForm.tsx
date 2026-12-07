@@ -12,6 +12,7 @@ import { UseAddMenuItemForm } from "@/hooks/UseForms";
 import { Input } from "@/components/ui/input";
 import InputPrice from "./InputPrice";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/lib/toast";
 
 interface MenuFormProps {
   restaurantId: string;
@@ -55,16 +56,18 @@ export default function MenuForm({ restaurantId, reloadMenuItemsList} : MenuForm
 
       if (result.isValid) {
         resetForm();
+        notify.success('Item adicionado ao cardápio.');
         reloadMenuItemsList(true);
       } else {
-        console.error('Error adding menu item', result.errorMessages);
+        notify.error('Não foi possível adicionar o item ao cardápio.');
         reloadMenuItemsList(false);
       }
 
       setLoadingButton(false);
 
     } catch (error) {
-      console.error('Error adding menu item', error);
+      notify.error('Não foi possível adicionar o item ao cardápio.');
+      setLoadingButton(false);
     }
   };
 

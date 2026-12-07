@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { useOrderStore } from "@/hooks/useOrderStore"
 import { submitOrder } from "@/business/order/orderBusiness"
 import { OrderItem } from "@/models/menuModels/mockedModels"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 
 export default function OrderCart() {
   const { items, removeItem, clearItems, totalAmount } = useOrderStore()
@@ -19,12 +19,8 @@ export default function OrderCart() {
 
   const handleSubmitOrder = async () => {
     if (items.length === 0) {
-      toast("Cart is empty",{
+      notify.info("Cart is empty",{
         description: "Please add items to your order",
-        action: {
-          label: "Fechar",
-          onClick: () => console.log("Fechar"),
-        },
       })
       return
     }
@@ -32,21 +28,13 @@ export default function OrderCart() {
     setIsSubmitting(true)
     try {
       const result = await submitOrder(items)
-      toast("Order submitted successfully!",{
+      notify.success("Order submitted successfully!",{
         description: `Your order #${result.orderId} has been sent to the kitchen.`,
-        action: {
-          label: "Fechar",
-          onClick: () => console.log("Fechar"),
-        },
       })
       clearItems()
     } catch (error) {
-      toast("Failed to submit order", {
+      notify.error("Failed to submit order", {
         description: "Please try again later",
-        action: {
-          label: "Fechar",
-          onClick: () => console.log("Fechar"),
-        },
       })
     } finally {
       setIsSubmitting(false)

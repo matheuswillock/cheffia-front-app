@@ -1,12 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type CategoryItem = {
   id: string
@@ -34,6 +35,7 @@ export function CatalogManager({ restaurantSlug }: { restaurantSlug: string }) {
   const [itemCategoryId, setItemCategoryId] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
 
   const loadCatalog = useCallback(async () => {
     setLoading(true)
@@ -76,13 +78,13 @@ export function CatalogManager({ restaurantSlug }: { restaurantSlug: string }) {
       })
       const data = (await response.json()) as { category?: CategoryItem }
       if (!response.ok || !data.category) {
-        toast.error("Não foi possível criar a categoria.")
+        notify.error("Não foi possível criar a categoria.")
         return
       }
       setCategories((prev) => [...prev, data.category!])
       if (!itemCategoryId) setItemCategoryId(data.category.id)
       setCategoryName("")
-      toast.success("Categoria criada.")
+      notify.success("Categoria criada.")
     } finally {
       setBusy(false)
     }
@@ -105,13 +107,13 @@ export function CatalogManager({ restaurantSlug }: { restaurantSlug: string }) {
       })
       const data = (await response.json()) as { item?: CatalogItem }
       if (!response.ok || !data.item) {
-        toast.error("Não foi possível criar o item.")
+        notify.error("Não foi possível criar o item.")
         return
       }
       setItems((prev) => [...prev, data.item!])
       setItemName("")
       setItemPrice("")
-      toast.success("Item adicionado ao cardápio.")
+      notify.success("Item adicionado ao cardápio.")
     } finally {
       setBusy(false)
     }
@@ -127,7 +129,7 @@ export function CatalogManager({ restaurantSlug }: { restaurantSlug: string }) {
       })
       const data = (await response.json()) as { item?: CatalogItem }
       if (!response.ok || !data.item) {
-        toast.error("Não foi possível atualizar disponibilidade.")
+        notify.error("Não foi possível atualizar disponibilidade.")
         return
       }
       setItems((prev) => prev.map((it) => (it.id === item.id ? data.item! : it)))
@@ -145,11 +147,11 @@ export function CatalogManager({ restaurantSlug }: { restaurantSlug: string }) {
         body: JSON.stringify({ archive: true }),
       })
       if (!response.ok) {
-        toast.error("Não foi possível arquivar o item.")
+        notify.error("Não foi possível arquivar o item.")
         return
       }
       setItems((prev) => prev.filter((it) => it.id !== itemId))
-      toast.success("Item arquivado (histórico preservado).")
+      notify.success("Item arquivado (histórico preservado).")
     } finally {
       setBusy(false)
     }
@@ -235,11 +237,6 @@ export function CatalogManager({ restaurantSlug }: { restaurantSlug: string }) {
           <CardTitle className="font-clash text-xl">Itens do cardápio</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
           {loading ? (
             <p className="text-sm text-muted-foreground">Carregando catálogo...</p>
           ) : items.length === 0 ? (

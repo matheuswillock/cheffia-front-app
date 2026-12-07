@@ -1,12 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type PublicReservationFormProps = {
   restaurantSlug: string
@@ -26,6 +27,7 @@ export function PublicReservationForm({
   const [submitting, setSubmitting] = useState(false)
   const [submittedId, setSubmittedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -57,12 +59,12 @@ export function PublicReservationForm({
             ? "Reservas online não estão habilitadas para este restaurante."
             : "Não foi possível enviar a solicitação de reserva. Verifique os dados."
         setError(message)
-        toast.error(message)
+        notify.error(message)
         return
       }
 
       setSubmittedId(data.reservation.id)
-      toast.success("Reserva solicitada com sucesso.")
+      notify.success("Reserva solicitada com sucesso.")
     } catch {
       setError("Erro de conexão ao enviar sua reserva.")
     } finally {
@@ -101,11 +103,6 @@ export function PublicReservationForm({
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
 
             <div className="space-y-2">
               <Label htmlFor="res-name">Nome completo</Label>

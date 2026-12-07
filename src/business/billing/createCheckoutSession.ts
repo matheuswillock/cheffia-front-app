@@ -17,7 +17,7 @@ export type CheckoutSessionResult = {
 }
 
 export type CheckoutSessionRepository = {
-  resolvePriceId(plan: SubscriptionPlan, billingCycle: BillingCycle): string | null
+  resolvePriceId(plan: SubscriptionPlan, billingCycle: BillingCycle): Promise<string | null> | string | null
   createSession(input: {
     priceId: string
     customerEmail: string
@@ -60,7 +60,7 @@ export async function createCheckoutSession(
   input: CheckoutSessionInput,
   repository: CheckoutSessionRepository
 ): Promise<CheckoutSessionResult> {
-  const priceId = repository.resolvePriceId(input.plan, input.billingCycle)
+  const priceId = await repository.resolvePriceId(input.plan, input.billingCycle)
   if (!priceId) {
     throw new CheckoutSessionError("UNKNOWN_PLAN_CYCLE")
   }

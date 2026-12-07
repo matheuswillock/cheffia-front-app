@@ -1,5 +1,15 @@
 # Cheffia — instruções de desenvolvimento
 
+## Documentação obrigatória do projeto
+
+- Antes de planejar, alterar código ou responder sobre comportamento do sistema, leia as documentações versionadas do projeto no checkout atual (não confie em memória ou resumos):
+  - `PRODUCT.md`: visão do produto, planos, preços, fases e escopo do MVP.
+  - `DESIGN.md`: tokens visuais, tipografia, espaçamentos e regras de UI alinhadas ao Figma.
+  - `README.md`: setup local, scripts, pré-requisitos e fluxo de branches/deploy.
+  - `docs/architecture/`: arquitetura técnica (`stripe-billing.md`, `async-work-and-queues.md`, `database-migrations.md`, `ci-cd.md`).
+  - `docs/runbooks/`: procedimentos operacionais e checklists de release (`mvp-ordering.md`, `release-hardening.md`).
+- Ao alterar comportamento, arquitetura, fluxo local ou variáveis de ambiente, atualize a documentação correspondente no mesmo change set.
+
 ## Marca e identidade visual
 
 - Preserve a identidade visual oficial do Cheffia: use os logos, ícones e demais assets de marca existentes no projeto.
@@ -26,6 +36,19 @@
 - Use **Browser Harness** para inspecionar a interface renderizada e verificar as telas/estados alterados em desktop e mobile quando aplicável. Exercite o caminho principal e controles relevantes; combine essa evidência visual/interativa com testes automatizados e revisão do diff. Uma captura ou detector limpo, isoladamente, não aprova a tela.
 - Separe os resultados: critique recomenda; audit relata defeitos de implementação; detector identifica padrões conhecidos; Browser Harness verifica a página real. Registre achados, correções e evidência de verificação. Se uma etapa não puder ser executada, informe a limitação em vez de declarar aprovação.
 - Ao criar ou atualizar os contextos, use Impeccable `init` para contexto de produto e `document` para registrar/refrescar o sistema visual; revise toda saída contra as fontes autoritativas antes de aceitar. Não assuma que uma skill, arquivo gerado ou instalação existe: confirme no checkout/sessão.
+
+## Feedback ao usuário: Toast obrigatório
+
+- Todo feedback de alerta, erro, progresso (loading/promise) e sucesso/confirmação deve usar o componente [Toast | Smooth UI](https://smoothui.dev/docs/primitives/toast), através do helper de toast do projeto. Não crie alertas inline (`role="alert"` com caixa vermelha), `window.alert`, banners ad hoc nem `console` como único canal de feedback ao usuário.
+- Ações assíncronas (submit, checkout, cancelamento, salvar, excluir etc.) usam o toast em modo promise (loading → sucesso/erro).
+- Mensagens de validação de campo continuam inline junto ao campo (`SmoothFormMessage`); o toast cobre erros globais, resultado de operações e confirmações.
+- Ao criar ou alterar uma tela, use o helper existente, respeite `prefers-reduced-motion` e escreva testes que verifiquem o toast exibido. Mantenha `DESIGN.md` coerente com o uso do componente.
+
+## Campos de formulário: Field obrigatório
+
+- Todo campo de formulário (`label` + controle + descrição + erro inline) deve usar o componente [Field | Smooth UI](https://smoothui.dev/docs/primitives/field) (`src/components/smoothui/field`), diretamente ou por meio dos wrappers `src/components/ui/form.tsx` e `src/components/smoothui/form`.
+- Não crie wrappers ad hoc de `<label>`/`<input>`/`<p>` de erro fora do padrão `Field` (`Field`, `FieldLabel`, `FieldControl`, `FieldDescription`, `FieldError`, `FieldGroup`).
+- Respeite `prefers-reduced-motion`, preserve associação acessível (`htmlFor`, `aria-invalid`, `aria-describedby`) e mantenha `DESIGN.md` coerente com o uso do componente.
 
 ## Idealização sem variante Figma e reuso Smooth UI
 
