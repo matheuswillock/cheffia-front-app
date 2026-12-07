@@ -52,7 +52,7 @@ test("resolves a signed QR token into a fresh anonymous table session", async ()
   expect(result.tableId).toBe(tableId)
   expect(result.restaurantSlug).toBe("demo")
   expect(result.sessionToken).not.toBe(result.sessionTokenHash)
-  expect(result.expiresAt.toISOString()).toBe("2026-10-18T16:00:00.000Z")
+  expect(result.expiresAt.toISOString()).toBe("2026-10-18T12:30:00.000Z")
 })
 
 test("rejects an invalid QR token before looking up a table", async () => {

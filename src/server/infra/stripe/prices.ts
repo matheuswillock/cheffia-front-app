@@ -65,3 +65,16 @@ export function resolvePriceId(
 ): { plan: SubscriptionPlan; billingCycle: BillingCycle } | null {
   return PRICE_MAP[priceId] ?? null
 }
+
+const CYCLE_MONTHS: Record<BillingCycle, number> = {
+  monthly: 1,
+  quarterly: 3,
+  semiannual: 6,
+  annual: 12,
+}
+
+export function addBillingCycleEndDate(start: Date, billingCycle: BillingCycle): Date {
+  const end = new Date(start.getTime())
+  end.setUTCMonth(end.getUTCMonth() + CYCLE_MONTHS[billingCycle])
+  return end
+}

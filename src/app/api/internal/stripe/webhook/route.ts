@@ -2,8 +2,9 @@ import Stripe from "stripe"
 import { getStripeClient } from "@/server/infra/stripe/client"
 import { getPrismaClient } from "@/server/infra/prisma/client"
 import { createSubscriptionRepository } from "@/server/billing/subscriptionRepository"
-import { resolvePriceId } from "@/server/infra/stripe/prices"
-import type { SubscriptionStatus } from "@/generated/prisma/client"
+import { addBillingCycleEndDate, resolvePriceId } from "@/server/infra/stripe/prices"
+import { withRequestId } from "@/server/ordering/requestContext"
+import type { Prisma, SubscriptionStatus } from "@/generated/prisma/client"
 
 export const dynamic = "force-dynamic"
 
@@ -98,20 +99,35 @@ async function handlePixCheckoutSession(session: Stripe.Checkout.Session, mustBe
 
   const db = getPrismaClient()
   const now = new Date()
-  // PIX one-time: record access directly; no Stripe subscription object exists
-  await db.subscription.create({
-    data: {
+  const currentPeriodEnd = addBillingCycleEndDate(now, billingCycle)
+  const stripeCustomerId = typeof session.customer === "string" ? session.customer : session.id
+
+  // PIX one-time: record or reactivate access for the full selected billing cycle
+  await db.subscription.upsert({
+    where: { tenantId_restaurantId: { tenantId, restaurantId } },
+    create: {
       stripeSubscriptionId: session.id,
-      stripeCustomerId: typeof session.customer === "string" ? session.customer : session.id,
+      stripeCustomerId,
       stripePriceId: "",
       plan,
       billingCycle,
       status: "active",
       currentPeriodStart: now,
-      currentPeriodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+      currentPeriodEnd,
       cancelAtPeriodEnd: false,
       tenantId,
       restaurantId,
+    },
+    update: {
+      stripeSubscriptionId: session.id,
+      stripeCustomerId,
+      stripePriceId: "",
+      plan,
+      billingCycle,
+      status: "active",
+      currentPeriodStart: now,
+      currentPeriodEnd,
+      cancelAtPeriodEnd: false,
     },
   })
 }
@@ -130,16 +146,24 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
   await handleSubscriptionEvent(subscription, false)
 }
 
+function extractEventScope(event: Stripe.Event): { tenantId: string | null; restaurantId: string | null } {
+  const obj = event.data?.object as { metadata?: Record<string, string | undefined> } | undefined
+  return {
+    tenantId: obj?.metadata?.tenant_id ?? null,
+    restaurantId: obj?.metadata?.restaurant_id ?? null,
+  }
+}
+
 export async function POST(request: Request) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
   if (!webhookSecret) {
     console.error("[stripe/webhook] STRIPE_WEBHOOK_SECRET not set")
-    return new Response("Webhook secret not configured", { status: 500 })
+    return withRequestId(request, new Response("Webhook secret not configured", { status: 500 }))
   }
 
   const signature = request.headers.get("stripe-signature")
   if (!signature) {
-    return new Response("Missing stripe-signature header", { status: 400 })
+    return withRequestId(request, new Response("Missing stripe-signature header", { status: 400 }))
   }
 
   const rawBody = await request.arrayBuffer()
@@ -151,11 +175,25 @@ export async function POST(request: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error"
     console.error(`[stripe/webhook] signature verification failed: ${message}`)
-    return new Response(`Webhook signature verification failed: ${message}`, { status: 400 })
+    return withRequestId(
+      request,
+      new Response(`Webhook signature verification failed: ${message}`, { status: 400 }),
+    )
   }
 
   if (!HANDLED_EVENTS.has(event.type)) {
-    return new Response("Event type not handled", { status: 200 })
+    return withRequestId(request, new Response("Event type not handled", { status: 200 }))
+  }
+
+  const db = getPrismaClient()
+  if (event.id) {
+    const alreadyProcessed = await db.subscriptionEvent.findUnique({
+      where: { stripeEventId: event.id },
+      select: { id: true },
+    })
+    if (alreadyProcessed) {
+      return withRequestId(request, new Response("Event already processed", { status: 200 }))
+    }
   }
 
   try {
@@ -181,11 +219,24 @@ export async function POST(request: Request) {
         await handlePixCheckoutSession(event.data.object as Stripe.Checkout.Session, true)
         break
     }
+
+    if (event.id) {
+      const { tenantId, restaurantId } = extractEventScope(event)
+      await db.subscriptionEvent.create({
+        data: {
+          stripeEventId: event.id,
+          eventType: event.type,
+          tenantId,
+          restaurantId,
+          payload: event as unknown as Prisma.InputJsonValue,
+        },
+      })
+    }
   } catch (err) {
     console.error(`[stripe/webhook] error handling event ${event.type}:`, err)
     // Return 500 so Stripe retries the event
-    return new Response("Internal error processing webhook", { status: 500 })
+    return withRequestId(request, new Response("Internal error processing webhook", { status: 500 }))
   }
 
-  return new Response(null, { status: 200 })
+  return withRequestId(request, new Response(null, { status: 200 }))
 }
