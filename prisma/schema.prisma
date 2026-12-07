@@ -232,10 +232,12 @@ model MenuCategory {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId     String   @map("tenant_id") @db.Uuid
   restaurantId String   @map("restaurant_id") @db.Uuid
-  name         String   @db.Text
-  sortOrder    Int      @default(0) @map("sort_order")
-  isPublished  Boolean  @default(false) @map("is_published")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  name         String    @db.Text
+  sortOrder    Int       @default(0) @map("sort_order")
+  isPublished  Boolean   @default(false) @map("is_published")
+  isArchived   Boolean   @default(false) @map("is_archived")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -258,10 +260,13 @@ model MenuItem {
   description  String?  @db.Text
   priceCents   Int      @map("price_cents")
   currency     String   @default("BRL") @db.Char(3)
-  sortOrder    Int      @default(0) @map("sort_order")
-  isPublished  Boolean  @default(false) @map("is_published")
-  isAvailable  Boolean  @default(true) @map("is_available")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  sortOrder    Int       @default(0) @map("sort_order")
+  isPublished  Boolean   @default(false) @map("is_published")
+  isAvailable  Boolean   @default(true) @map("is_available")
+  isArchived   Boolean   @default(false) @map("is_archived")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(6)
+  imagePath    String?   @map("image_path") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant         Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
