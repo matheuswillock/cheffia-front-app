@@ -52,6 +52,12 @@ describe("RegisterRestaurantForm CEP lookup", () => {
         "Avenida Paulista, Bela Vista, São Paulo - SP"
       )
     })
+
+    const numberInput = screen.getByLabelText("Número")
+    expect(numberInput).toBeInTheDocument()
+    expect(numberInput.closest('[data-slot="field"]')).toBeInTheDocument()
+    await user.type(numberInput, "1000")
+    expect(numberInput).toHaveValue("1000")
   })
 
   it("shows an error toast when CEP is not found", async () => {

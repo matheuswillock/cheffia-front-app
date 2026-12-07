@@ -36,6 +36,7 @@ export function UseRegisterRestaurantForm({
       name: "",
       cep: "",
       address: "",
+      addressNumber: "",
       phoneNumber: "",
       email: email || "",
       supabaseId: id || "",

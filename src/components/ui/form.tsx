@@ -4,6 +4,13 @@ import * as React from "react"
 import * as LabelPrimitive from "@radix-ui/react-label"
 import { Slot } from "@radix-ui/react-slot"
 import {
+  Field,
+  FieldControl as SmoothFieldControl,
+  FieldDescription as SmoothFieldDescription,
+  FieldError as SmoothFieldError,
+  FieldLabel as SmoothFieldLabel,
+} from "@/components/smoothui/field"
+import {
   Controller,
   ControllerProps,
   FieldPath,
@@ -13,7 +20,6 @@ import {
 } from "react-hook-form"
 
 import { cn } from "@/lib/utils"
-import { Label } from "@/components/ui/label"
 
 const Form = FormProvider
 
@@ -77,10 +83,15 @@ const FormItem = React.forwardRef<
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => {
   const id = React.useId()
+  const { error } = useFormField()
 
   return (
     <FormItemContext.Provider value={{ id }}>
-      <div ref={ref} className={cn("space-y-2", className)} {...props} />
+      <div ref={ref} {...props}>
+        <Field invalid={Boolean(error)} controlId={`${id}-form-item`} className={cn("space-y-2", className)}>
+          {props.children}
+        </Field>
+      </div>
     </FormItemContext.Provider>
   )
 })
@@ -89,13 +100,12 @@ FormItem.displayName = "FormItem"
 const FormLabel = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>
->(({ className, ...props }, ref) => {
-  const { error, formItemId } = useFormField()
+>(({ className, ...props }, _ref) => {
+  const { formItemId } = useFormField()
 
   return (
-    <Label
-      ref={ref}
-      className={cn(error && "text-destructive", className)}
+    <SmoothFieldLabel
+      className={className}
       htmlFor={formItemId}
       {...props}
     />
@@ -110,17 +120,19 @@ const FormControl = React.forwardRef<
   const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
 
   return (
-    <Slot
-      ref={ref}
-      id={formItemId}
-      aria-describedby={
-        !error
-          ? `${formDescriptionId}`
-          : `${formDescriptionId} ${formMessageId}`
-      }
-      aria-invalid={!!error}
-      {...props}
-    />
+    <SmoothFieldControl>
+      <Slot
+        ref={ref}
+        id={formItemId}
+        aria-describedby={
+          !error
+            ? `${formDescriptionId}`
+            : `${formDescriptionId} ${formMessageId}`
+        }
+        aria-invalid={!!error}
+        {...props}
+      />
+    </SmoothFieldControl>
   )
 })
 FormControl.displayName = "FormControl"
@@ -128,14 +140,13 @@ FormControl.displayName = "FormControl"
 const FormDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
->(({ className, ...props }, ref) => {
+>(({ className, ...props }, _ref) => {
   const { formDescriptionId } = useFormField()
 
   return (
-    <p
-      ref={ref}
+    <SmoothFieldDescription
       id={formDescriptionId}
-      className={cn("text-[0.8rem] text-muted-foreground", className)}
+      className={className}
       {...props}
     />
   )
@@ -145,23 +156,14 @@ FormDescription.displayName = "FormDescription"
 const FormMessage = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
->(({ className, children, ...props }, ref) => {
-  const { error, formMessageId } = useFormField()
+>(({ className, children, ...props }, _ref) => {
+  const { error } = useFormField()
   const body = error ? String(error?.message) : children
 
-  if (!body) {
-    return null
-  }
-
   return (
-    <p
-      ref={ref}
-      id={formMessageId}
-      className={cn("text-[0.8rem] font-medium text-destructive", className)}
-      {...props}
-    >
+    <SmoothFieldError className={className} {...props}>
       {body}
-    </p>
+    </SmoothFieldError>
   )
 })
 FormMessage.displayName = "FormMessage"

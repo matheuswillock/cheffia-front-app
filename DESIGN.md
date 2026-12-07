@@ -199,6 +199,11 @@ As formas são suaves e precisas. Use os raios definidos para cada componente no
 - **Uso:** erros recorrentes usam `id` estável (hook `useErrorToast`) para não empilhar; ações de uma etapa seguinte usam `action` (ex.: "Ir para o login"); operações assíncronas usam `notify.promise` (loading → sucesso/erro).
 - **Acessibilidade / movimento:** toasts são anunciados em região `aria-live`; com `prefers-reduced-motion: reduce` transições e animações são desativadas (`.cheffia-toaster` em `globals.css`).
 
+### Field (campos de formulário)
+- **Rule (obrigatória):** todo campo de formulário no projeto DEVE usar a primitiva [Smooth UI Field](https://smoothui.dev/docs/primitives/field) em `src/components/smoothui/field` (`Field`, `FieldLabel`, `FieldControl`, `FieldDescription`, `FieldError`, `FieldGroup`), diretamente ou através dos wrappers `src/components/ui/form.tsx` e `src/components/smoothui/form`.
+- **Acessibilidade / movimento:** `Field` vincula automaticamente `htmlFor`, `aria-invalid` e `aria-describedby` entre `FieldLabel`, `FieldControl`, `FieldDescription` e `FieldError` (`role="alert"`), com anel de foco e entrada de erro respeitando `useReducedMotion()`.
+- **Tokens:** utiliza `font-inter`, `text-foreground-default`, `text-destructive` e `bg-destructive`/`text-destructive-foreground` para mensagens de validação inline.
+
 ### Status operacional
 - **Character:** estado compreensível em uma leitura curta.
 - **Rule:** status combina texto, ícone quando útil e cor semântica. Nunca comunicar um estágio de pedido apenas pela cor.

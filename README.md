@@ -107,9 +107,10 @@ migrations automáticas, conecte o repositório ao Supabase GitHub Integration,
 use `supabase/` como working directory e configure o deploy de produção para a
 branch `main`.
 
-### Feedback ao usuário (toasts)
+### Feedback ao usuário (toasts) e campos (Field)
 
-Todos os alertas, erros, progresso (loading/promise) e sucessos usam o [Smooth UI Toast](https://smoothui.dev/docs/primitives/toast) por meio do helper `notify` (`src/lib/toast.ts`); o `Toaster` é montado uma vez em `src/app/layout.tsx`. Validação de campo continua inline. Detalhes em `DESIGN.md` (seção Toast). Testes de componente renderizam `<Toaster />` junto do componente.
+- **Toasts:** todos os alertas, erros, progresso (loading/promise) e sucessos usam o [Smooth UI Toast](https://smoothui.dev/docs/primitives/toast) por meio do helper `notify` (`src/lib/toast.ts`); o `Toaster` é montado uma vez em `src/app/layout.tsx`. Detalhes em `DESIGN.md` (seção Toast). Testes de componente renderizam `<Toaster />` junto do componente.
+- **Fields:** todos os campos de formulário usam o [Smooth UI Field](https://smoothui.dev/docs/primitives/field) (`src/components/smoothui/field`), diretamente ou pelos wrappers `src/components/ui/form.tsx` e `src/components/smoothui/form`. Detalhes em `DESIGN.md` (seção Field).
 
 ## 📦 Estrutura do Projeto
 

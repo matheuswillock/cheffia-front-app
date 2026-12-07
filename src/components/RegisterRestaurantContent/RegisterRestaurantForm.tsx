@@ -67,7 +67,9 @@ export default function RegisterRestaurantForm({
       email: email,
       emailVerified: emailVerified,
       name: formData.get("name") as string,
+      cep: (formData.get("cep") as string) ?? "",
       address: formData.get("address") as string,
+      addressNumber: (formData.get("addressNumber") as string) ?? "",
       phoneNumber: formData.get("phoneNumber") as string,
       providerAvatarUrl: avatarUrl || "",
       supabaseId: id,
@@ -88,7 +90,8 @@ export default function RegisterRestaurantForm({
         }
       );
       form.reset();
-      router.push(`/dashboard/${response.RestaurantId ?? id}`);
+      const targetSlug = (response as { slug?: string; RestaurantId?: string }).slug ?? response.RestaurantId ?? id;
+      router.push(`/dashboard/${targetSlug}`);
     } catch {
       // notify.promise already surfaced the error toast
     } finally {
@@ -148,6 +151,18 @@ export default function RegisterRestaurantForm({
               errorMessage={form.formState.errors.address?.message}
               blurEvent={async () => {
                 await form.trigger("address");
+              }}
+            />
+
+            <RestaurantFormField
+              control={form.control}
+              name="addressNumber"
+              label="Número"
+              type="text"
+              placeholder="Ex: 1000 ou S/N"
+              errorMessage={form.formState.errors.addressNumber?.message}
+              blurEvent={async () => {
+                await form.trigger("addressNumber");
               }}
             />
 
