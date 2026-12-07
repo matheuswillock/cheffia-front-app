@@ -13,7 +13,36 @@ const PUBLIC_EXACT_PATHS = new Set([
 ])
 
 const PUBLIC_PREFIXES = ['/auth/', '/table/', '/order/']
-const PUBLIC_CUSTOMER_MENU_PATTERN = /^\/restaurant\/menu\/[^/]+\/?$/
+const PUBLIC_CUSTOMER_MENU_PATTERN = /^\/restaurant\/menu\/[^/]+(?:\/reservas)?\/?$/
+const RESERVED_SUBDOMAINS = new Set(['www', 'app', 'api', 'staging', 'admin'])
+const TENANT_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+export function extractTenantSubdomain(hostHeader: string | null): string | null {
+  if (!hostHeader) return null
+  const hostname = hostHeader.split(':')[0]?.trim().toLowerCase() ?? ''
+  if (!hostname || hostname === 'localhost' || hostname === '127.0.0.1') return null
+
+  const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'cheffia.app').toLowerCase()
+  let candidate: string | null = null
+
+  if (hostname.endsWith(`.${rootDomain}`)) {
+    candidate = hostname.slice(0, -(rootDomain.length + 1))
+  } else if (hostname.endsWith('.localhost')) {
+    candidate = hostname.slice(0, -'.localhost'.length)
+  }
+
+  if (!candidate || candidate.includes('.')) return null
+  if (RESERVED_SUBDOMAINS.has(candidate)) return null
+  return TENANT_SLUG_PATTERN.test(candidate) ? candidate : null
+}
+
+function resolveSubdomainRewritePath(pathname: string, slug: string): string | null {
+  if (pathname === '/' || pathname === '') return `/restaurant/menu/${slug}`
+  if (pathname === '/reservas' || pathname === '/reservas/') {
+    return `/restaurant/menu/${slug}/reservas`
+  }
+  return null
+}
 
 export function isPublicPathname(pathname: string): boolean {
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true
@@ -64,12 +93,32 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims()
   const hasClaims = Boolean(data?.claims?.sub)
 
-  if (!hasClaims && !isPublicPathname(request.nextUrl.pathname)) {
+  const hostHeader = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  const subdomainSlug = extractTenantSubdomain(hostHeader)
+  const rewritePath = subdomainSlug
+    ? resolveSubdomainRewritePath(request.nextUrl.pathname, subdomainSlug)
+    : null
+
+  const effectivePathname = rewritePath ?? request.nextUrl.pathname
+
+  if (!hasClaims && !isPublicPathname(effectivePathname)) {
     const url = request.nextUrl.clone()
     url.pathname = '/sign-in'
     const redirect = NextResponse.redirect(url)
     redirect.headers.set('X-Request-Id', resolvedRequestId)
     return redirect
+  }
+
+  if (rewritePath) {
+    const rewriteUrl = request.nextUrl.clone()
+    rewriteUrl.pathname = rewritePath
+    const rewriteResponse = NextResponse.rewrite(rewriteUrl, { request })
+    rewriteResponse.headers.set('X-Request-Id', resolvedRequestId)
+    rewriteResponse.headers.set('x-cheffia-tenant-slug', subdomainSlug!)
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      rewriteResponse.cookies.set(cookie.name, cookie.value, cookie)
+    })
+    return rewriteResponse
   }
 
   return supabaseResponse
