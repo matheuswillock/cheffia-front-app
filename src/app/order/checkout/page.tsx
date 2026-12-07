@@ -7,11 +7,17 @@ import { Elements } from "@stripe/react-stripe-js";
 import { useEffect, useState } from "react";
 
 export default function Checkout() {
+  const isConsumerCheckoutEnabled =
+    process.env.NEXT_PUBLIC_ENABLE_CONSUMER_CHECKOUT === "true";
   const [loading, setLoading] = useState(true);
   const [clientSecret, setClientSecret] = useState<string>("");
   const [error, setError] = useState<string>("");
 
   useEffect(() => {
+    if (!isConsumerCheckoutEnabled) {
+      setLoading(false);
+      return;
+    }
     const fetchPaymentIntent = async () => {
       try {
         setLoading(true);
@@ -31,7 +37,18 @@ export default function Checkout() {
     };
     
     fetchPaymentIntent();
-  }, []);
+  }, [isConsumerCheckoutEnabled]);
+
+  if (!isConsumerCheckoutEnabled) {
+    return (
+      <main className="mx-auto max-w-md px-4 py-12 text-center">
+        <h1 className="font-clash text-xl font-semibold">Pagamento digital indisponível</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Pagamentos digitais do consumidor estão desabilitados neste ambiente.
+        </p>
+      </main>
+    );
+  }
 
   const options = {
     clientSecret,
