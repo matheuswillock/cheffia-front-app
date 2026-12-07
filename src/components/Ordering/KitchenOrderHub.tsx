@@ -5,6 +5,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js"
 
 import type { OrderStatus } from "@/business/order/orderState"
 import { createClient as createSupabaseClient } from "@/utils/supabase/client"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type KitchenOrder = {
   orderId: string
@@ -36,6 +37,7 @@ export function KitchenOrderHub({ restaurantSlug }: { restaurantSlug: string }) 
   const [orders, setOrders] = useState<KitchenOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
   const [transitioning, setTransitioning] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState("")
@@ -124,7 +126,6 @@ export function KitchenOrderHub({ restaurantSlug }: { restaurantSlug: string }) 
           Atualizar
         </button>
       </div>
-      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
       {!orders.length ? (
         <p className="rounded-xl border p-6 text-muted-foreground">Nenhum pedido ativo.</p>
       ) : (

@@ -17,7 +17,9 @@ export const signUpFormSchema = z.object({
 
 export const RegisterRestaurantFormSchema = z.object({
   name: z.string().min(3, "O nome do restaurante deve ter no mínimo 3 caracteres"),
+  cep: z.string().optional(),
   address: z.string().min(4, "O endereço deve ter no mínimo 4 caracteres"),
+  addressNumber: z.string().min(1, "Informe o número do endereço"),
   phoneNumber: z.string().regex(/^\(\d{2}\) \d{4,5}-\d{4}$/, "Insira um número de telefone válido"),
   providerAvatarUrl: z.string().optional(),
   email: z.string().email("Digite um email válido").min(1, "O email é obrigatório"),

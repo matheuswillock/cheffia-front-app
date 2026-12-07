@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { notify } from "@/lib/toast"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 type SubscriptionStatus = "loading" | "no_subscription" | "active" | "past_due" | "canceled" | "error"
@@ -58,35 +59,42 @@ export function SubscriptionManager({ restaurantSlug: _restaurantSlug, tenantId,
       .catch(() => setUiState("error"))
   }, [tenantId, restaurantId])
 
-  async function callApi(path: string, body: Record<string, unknown>) {
+  async function request(path: string, body: Record<string, unknown>) {
+    const res = await fetch(`/api/internal/stripe/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
+    const json = (await res.json().catch(() => ({}))) as { url?: string }
+    if (!res.ok) throw new Error("BILLING_REQUEST_FAILED")
+    if (json.url) window.location.href = json.url
+  }
+
+  async function callApi(path: string, body: Record<string, unknown>, messages: { loading: string; success: string; error: string }) {
     setActionLoading(true)
     try {
-      const res = await fetch(`/api/internal/stripe/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-      const json = (await res.json()) as { url?: string }
-      if (json.url) window.location.href = json.url
+      await notify.promise(request(path, body), messages)
+    } catch {
+      // The promise toast already reports the failure.
     } finally {
       setActionLoading(false)
     }
   }
 
   function handleCheckout(plan: string) {
-    return callApi("checkout", { plan, billingCycle: "monthly", restaurantId, tenantId })
+    return callApi("checkout", { plan, billingCycle: "monthly", restaurantId, tenantId }, { loading: "Abrindo o checkout…", success: "Redirecionando para o pagamento.", error: "Não foi possível iniciar o checkout. Tente novamente." })
   }
 
   function handlePortal() {
-    return callApi("portal", { restaurantId, tenantId })
+    return callApi("portal", { restaurantId, tenantId }, { loading: "Abrindo o portal de pagamento…", success: "Redirecionando para o portal.", error: "Não foi possível abrir o portal de pagamento. Tente novamente." })
   }
 
   function handleCancel() {
-    return callApi("cancel", { restaurantId, tenantId, immediately: false })
+    return callApi("cancel", { restaurantId, tenantId, immediately: false }, { loading: "Cancelando assinatura…", success: "Cancelamento solicitado.", error: "Não foi possível cancelar a assinatura. Tente novamente." })
   }
 
   function handleReactivate() {
-    return callApi("reactivate", { restaurantId, tenantId })
+    return callApi("reactivate", { restaurantId, tenantId }, { loading: "Reativando assinatura…", success: "Assinatura reativada.", error: "Não foi possível reativar a assinatura. Tente novamente." })
   }
 
   if (uiState === "loading") {

@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { passwordResetSchema } from "@/business/auth/validation"
 import { Button } from "@/components/ui/button"
+import { notify } from "@/lib/toast"
 import { Input } from "@/components/ui/input"
 import SmoothForm, {
   FormControl as SmoothFormControl,
@@ -41,14 +42,14 @@ export function PasswordResetForm({ onPasswordUpdate }: PasswordResetFormProps) 
       if (result.success) {
         setUpdated(true)
       } else {
-        form.setError("root", {
-          message: result.error === "invalid-or-expired-link"
+        notify.error(
+          result.error === "invalid-or-expired-link"
             ? "Este link de recuperação expirou ou já foi usado. Solicite um novo link e tente novamente."
             : "Confira os requisitos da senha e tente novamente.",
-        })
+        )
       }
     } catch {
-      form.setError("root", { message: "Não foi possível atualizar a senha. Solicite um novo link e tente novamente." })
+      notify.error("Não foi possível atualizar a senha. Solicite um novo link e tente novamente.")
     }
   }
 
@@ -77,7 +78,6 @@ export function PasswordResetForm({ onPasswordUpdate }: PasswordResetFormProps) 
                 <SmoothFormControl><Input {...form.register("confirmPassword")} type="password" autoComplete="new-password" className="border-border-default bg-transparent text-foreground-default placeholder:text-foreground-default/80" /></SmoothFormControl>
                 <SmoothFormMessage />
               </SmoothFormField>
-              {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
               <Button type="submit" disabled={form.formState.isSubmitting} className="h-12 w-full">{form.formState.isSubmitting ? "Atualizando..." : "Salvar nova senha"}</Button>
             </SmoothForm>
           </>

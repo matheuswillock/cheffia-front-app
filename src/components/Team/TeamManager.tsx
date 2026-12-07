@@ -1,12 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type MemberItem = {
   id: string
@@ -31,6 +32,7 @@ export function TeamManager({ restaurantSlug }: { restaurantSlug: string }) {
   const [role, setRole] = useState<"manager" | "kitchen" | "waiter">("kitchen")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
 
   const loadTeam = useCallback(async () => {
     setLoading(true)
@@ -69,12 +71,12 @@ export function TeamManager({ restaurantSlug }: { restaurantSlug: string }) {
       })
       const data = (await response.json()) as { invite?: InviteItem }
       if (!response.ok || !data.invite) {
-        toast.error("Não foi possível enviar o convite.")
+        notify.error("Não foi possível enviar o convite.")
         return
       }
       setInvites((prev) => [data.invite!, ...prev])
       setEmail("")
-      toast.success("Convite enviado com validade de 48 horas.")
+      notify.success("Convite enviado com validade de 48 horas.")
     } finally {
       setBusy(false)
     }
@@ -88,13 +90,13 @@ export function TeamManager({ restaurantSlug }: { restaurantSlug: string }) {
         { method: "POST" },
       )
       if (!response.ok) {
-        toast.error("Não foi possível revogar o convite.")
+        notify.error("Não foi possível revogar o convite.")
         return
       }
       setInvites((prev) =>
         prev.map((item) => (item.id === inviteId ? { ...item, status: "revoked" } : item)),
       )
-      toast.success("Convite revogado.")
+      notify.success("Convite revogado.")
     } finally {
       setBusy(false)
     }
@@ -109,14 +111,14 @@ export function TeamManager({ restaurantSlug }: { restaurantSlug: string }) {
       )
       const data = (await response.json()) as { invite?: InviteItem }
       if (!response.ok || !data.invite) {
-        toast.error("Não foi possível reenviar o convite.")
+        notify.error("Não foi possível reenviar o convite.")
         return
       }
       setInvites((prev) => [
         data.invite!,
         ...prev.map((item) => (item.id === inviteId ? { ...item, status: "superseded" } : item)),
       ])
-      toast.success("Novo convite emitido (anterior substituído).")
+      notify.success("Novo convite emitido (anterior substituído).")
     } finally {
       setBusy(false)
     }
@@ -168,11 +170,6 @@ export function TeamManager({ restaurantSlug }: { restaurantSlug: string }) {
           <CardTitle className="font-clash text-xl">Equipe e convites</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
           {loading ? (
             <p className="text-sm text-muted-foreground">Carregando equipe...</p>
           ) : (

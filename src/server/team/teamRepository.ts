@@ -13,14 +13,37 @@ export function createOnboardingRepository(): OnboardingRepository {
       })
     },
 
-    async createOnboardingBundle({ userId, name, slug, requestId, retainUntil }) {
+    async createOnboardingBundle({
+      userId,
+      name,
+      slug,
+      requestId,
+      retainUntil,
+      cep,
+      address,
+      addressNumber,
+      phoneNumber,
+      ownerFullName,
+      document,
+    }) {
       const db = getPrismaClient()
       return db.$transaction(async (tx) => {
         const tenant = await tx.tenant.create({
           data: { slug, name, isActive: true },
         })
         const restaurant = await tx.restaurant.create({
-          data: { tenantId: tenant.id, name, slug, isActive: true },
+          data: {
+            tenantId: tenant.id,
+            name,
+            slug,
+            isActive: true,
+            cep: cep ?? null,
+            address: address ?? null,
+            addressNumber: addressNumber ?? null,
+            phoneNumber: phoneNumber ?? null,
+            ownerFullName: ownerFullName ?? null,
+            document: document ?? null,
+          },
         })
         await tx.restaurantMembership.create({
           data: {

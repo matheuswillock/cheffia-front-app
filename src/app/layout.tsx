@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter_Tight } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react"
 import localFont from "next/font/local";
+import { Toaster } from "@/components/smoothui/toast";
 
 const clashDisplay = localFont({
   src: [
@@ -145,15 +146,14 @@ export default function RootLayout({
           ${inter.variable}
           bg-background-default
           text-foreground-default
-          container
           font-clash
           min-h-screen
-          min-w-screen
           w-full
           subpixel-antialiased`}
       >
         <Analytics />
         {children}
+        <Toaster />
       </body>
     </html>
   );

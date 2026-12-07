@@ -34,7 +34,9 @@ export function UseRegisterRestaurantForm({
     resolver: zodResolver(RegisterRestaurantFormSchema),
     defaultValues: {
       name: "",
+      cep: "",
       address: "",
+      addressNumber: "",
       phoneNumber: "",
       email: email || "",
       supabaseId: id || "",
