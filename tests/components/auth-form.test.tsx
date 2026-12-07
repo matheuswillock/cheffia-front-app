@@ -267,4 +267,20 @@ describe("AuthForm toast feedback", () => {
     await screen.findByText(/Email ou senha incorretos/)
     expect(screen.queryAllByRole("alert").filter((node) => /Email ou senha/.test(node.textContent ?? ""))).toHaveLength(0)
   })
+
+  it("does not show an error toast when sign-in triggers a Next.js redirect", async () => {
+    const user = userEvent.setup()
+    const redirectError = Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT;replace;/dashboard;303;",
+    })
+    const onSignIn = vi.fn().mockRejectedValue(redirectError)
+    render(<><AuthForm initialMode="sign-in" onSignIn={onSignIn} onSignUp={vi.fn()} /><Toaster /></>)
+
+    await user.type(screen.getByLabelText("Email"), "owner@cheffia.com")
+    await user.type(screen.getByLabelText("Senha"), "SenhaSegura1!")
+    await user.click(screen.getByRole("button", { name: "Entrar no app" }))
+
+    expect(onSignIn).toHaveBeenCalled()
+    expect(screen.queryByText(/Não foi possível concluir a solicitação/)).not.toBeInTheDocument()
+  })
 })

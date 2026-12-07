@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { isRedirectError } from "next/dist/client/components/redirect-error"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react"
 import Image from "next/image"
@@ -72,6 +73,7 @@ export function AuthForm({ initialMode, onSignIn, onSignUp, onRequestPasswordRes
       if (isSignUp) await onSignUp(credentials)
       else await onSignIn(credentials)
     } catch (error) {
+      if (isRedirectError(error)) return
       if (isRecoveringPassword) return
       const authError = error as { code?: unknown; status?: unknown; message?: unknown }
       const errorCode = typeof authError?.code === "string" ? authError.code.toLowerCase() : ""

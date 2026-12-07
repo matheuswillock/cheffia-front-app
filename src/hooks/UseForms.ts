@@ -34,6 +34,7 @@ export function UseRegisterRestaurantForm({
     resolver: zodResolver(RegisterRestaurantFormSchema),
     defaultValues: {
       name: "",
+      cep: "",
       address: "",
       phoneNumber: "",
       email: email || "",

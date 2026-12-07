@@ -1,5 +1,6 @@
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
 import { Input } from "@/components/ui/input";
+import { formatCep } from "@/lib/cep";
 import { Control, FieldValues, Path } from "react-hook-form";
 
 interface RestaurantFormFieldProps<T extends FieldValues> {
@@ -10,7 +11,8 @@ interface RestaurantFormFieldProps<T extends FieldValues> {
   type: string;
   errorMessage?: string;
   blurEvent?: () => void;
-  changeEventType?: "phone" | "document";
+  changeEventType?: "phone" | "document" | "cep";
+  onValueChange?: (value: string) => void;
 }
 
 export default function RestaurantFormField<T extends FieldValues>({
@@ -22,6 +24,7 @@ export default function RestaurantFormField<T extends FieldValues>({
   errorMessage,
   blurEvent,
   changeEventType,
+  onValueChange,
 }: RestaurantFormFieldProps<T>) {
 
   const changeEvent = (
@@ -31,7 +34,9 @@ export default function RestaurantFormField<T extends FieldValues>({
     const value = e.target.value.replace(/[^0-9]/g, "");
     let maskedValue = value;
 
-    if (changeEventType === "phone") {
+    if (changeEventType === "cep") {
+      maskedValue = formatCep(value);
+    } else if (changeEventType === "phone") {
       maskedValue =
         value.length <= 10
           ? value.replace(/^(\d{2})(\d{4})(\d)/, "($1) $2-$3")
@@ -52,6 +57,7 @@ export default function RestaurantFormField<T extends FieldValues>({
 
     field.onChange(maskedValue);
     e.target.value = maskedValue;
+    onValueChange?.(maskedValue);
   }
   
   return (

@@ -4,11 +4,12 @@ import LoadingSpin from "@/assets/loading-spin.svg";
 import { Form } from "@/components/ui/form";
 import { UseRegisterRestaurantForm } from "@/hooks/UseForms";
 import { Button } from "@/components/ui/button";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Image from "next/image";
-import Alert from "../ui/Alert";
 import RestaurantFormField from "./RestaurantFormField";
 import { handleRegisterRestaurant } from "@/business/restaurant/restaurantBusiness";
+import { lookupAddressByCep, normalizeCepDigits } from "@/lib/cep";
+import { notify } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 
 interface RegisterRestaurantFormProps {
@@ -27,8 +28,8 @@ export default function RegisterRestaurantForm({
   emailVerified,
 }: RegisterRestaurantFormProps) {
   const [loading, setLoading] = useState(false);
-  const [closeAlertSuccess, setCloseAlertSuccess] = useState(false);
-  const [closeAlertFail, setCloseAlertFail] = useState(false);
+  const [lookingUpCep, setLookingUpCep] = useState(false);
+  const lastFetchedCep = useRef<string>("");
   const router = useRouter();
 
   const form = UseRegisterRestaurantForm({
@@ -38,6 +39,26 @@ export default function RegisterRestaurantForm({
     avatarUrl,
     emailVerified,
   });
+
+  const handleCepLookup = async (rawCep: string) => {
+    const digits = normalizeCepDigits(rawCep);
+    if (digits.length !== 8 || digits === lastFetchedCep.current) return;
+
+    lastFetchedCep.current = digits;
+    setLookingUpCep(true);
+    try {
+      const result = await lookupAddressByCep(digits);
+      if (!result) {
+        notify.error("CEP não encontrado. Confira o número ou preencha o endereço manualmente.");
+        return;
+      }
+      form.setValue("address", result.address, { shouldValidate: true, shouldDirty: true });
+    } catch {
+      notify.error("Não foi possível consultar o CEP agora. Preencha o endereço manualmente.");
+    } finally {
+      setLookingUpCep(false);
+    }
+  };
 
   const dataToSubmit = (e: FormEvent<HTMLFormElement>) => {
     const formData = new FormData(e.currentTarget);
@@ -54,33 +75,23 @@ export default function RegisterRestaurantForm({
     };
   };
 
-  console.log('dataToSubmit', dataToSubmit);
-
-  useEffect(() => {
-    console.log('form.formState.isValid', form.formState.isValid)
-  }, [form.formState.isValid]);
-
-  // TODO: add tratativa de erro para o caso de restaurante já cadastrado;
-  // TODO: add tratativa de erro para o caso de erro no cadastro do restaurante;
-  // TODO: Add Redirect para a página de dashboard após o cadastro do restaurante;
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
     try {
-      e.preventDefault();
-      setLoading(true);
-      const response = await handleRegisterRestaurant(dataToSubmit(e));
-      console.log(response);
-      setCloseAlertSuccess(true);
+      const response = await notify.promise(
+        handleRegisterRestaurant(dataToSubmit(e)),
+        {
+          loading: "Cadastrando restaurante...",
+          success: "Seu restaurante foi cadastrado com sucesso!",
+          error: "Não foi possível cadastrar o restaurante, tente novamente.",
+        }
+      );
       form.reset();
-      setLoading(false);
-
-      setTimeout(() => {
-        setCloseAlertSuccess(false);
-        console.log("Redirecting to dashboard...", `/dashboard/${response.RestaurantId}`);
-        router.push(`/dashboard/${id}`);
-      }, 3000);
-    } catch (error) {
-      console.error("Failed to register restaurant:", error);
-      setCloseAlertFail(true);
+      router.push(`/dashboard/${response.RestaurantId ?? id}`);
+    } catch {
+      // notify.promise already surfaced the error toast
+    } finally {
       setLoading(false);
     }
   };
@@ -90,22 +101,6 @@ export default function RegisterRestaurantForm({
       <h2 className="scroll-m-20 border-b border-primary pb-2 text-3xl font-semibold tracking-tight first:mt-0">
         Cadastre seu restaurante
       </h2>
-
-      <Alert
-        IsOpen={closeAlertSuccess}
-        SetCloseAlert={setCloseAlertSuccess}
-        Title="Restaurante cadastrado"
-        Message="Seu restaurante foi cadastrado com sucesso!"
-        type="success"
-      />
-
-      <Alert
-        IsOpen={closeAlertFail}
-        SetCloseAlert={setCloseAlertFail}
-        Title="Ocorreu um erro ao cadastrar"
-        Message="Não foi possível cadastrar o restaurante, tente novamente."
-        type="fail"
-      />
 
       <Form {...form}>
         <form onSubmit={handleSubmit}>
@@ -121,6 +116,28 @@ export default function RegisterRestaurantForm({
                 await form.trigger("name");
               }}
             />
+
+            <div className="space-y-1">
+              <RestaurantFormField
+                control={form.control}
+                name="cep"
+                label="CEP"
+                type="text"
+                placeholder="00000-000"
+                changeEventType="cep"
+                onValueChange={(value) => {
+                  void handleCepLookup(value);
+                }}
+                blurEvent={() => {
+                  void handleCepLookup(form.getValues("cep") ?? "");
+                }}
+              />
+              {lookingUpCep && (
+                <p className="ml-2 font-inter text-xs text-foreground-default/70">
+                  Buscando endereço pelo CEP...
+                </p>
+              )}
+            </div>
 
             <RestaurantFormField
               control={form.control}
