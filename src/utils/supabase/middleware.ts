@@ -101,6 +101,14 @@ export async function updateSession(request: NextRequest) {
 
   const effectivePathname = rewritePath ?? request.nextUrl.pathname
 
+  if (effectivePathname === '/' && request.nextUrl.searchParams.has('code')) {
+    const callbackUrl = request.nextUrl.clone()
+    callbackUrl.pathname = '/auth/callback'
+    const redirect = NextResponse.redirect(callbackUrl)
+    redirect.headers.set('X-Request-Id', resolvedRequestId)
+    return redirect
+  }
+
   if (!hasClaims && !isPublicPathname(effectivePathname)) {
     const url = request.nextUrl.clone()
     url.pathname = '/sign-in'

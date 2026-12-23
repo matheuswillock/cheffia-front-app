@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "cross-env NODE_TLS_REJECT_UNAUTHORIZED=0 NODE_ENV=development next dev",
+    "dev": "bun scripts/dev-local.mjs next dev",
     "prebuild": "bun run prisma:generate",
     "build": "next build",
     "start": "next start",

@@ -21,7 +21,10 @@ export function getAuthErrorMessage(
   const status = typeof error?.status === "number" ? error.status : Number(error?.status)
   const providerMessage = typeof error?.message === "string" ? error.message.toLowerCase() : ""
 
-  if (status === 429 || code === "too_many_requests" || code === "over_request_rate_limit") {
+  if (
+    status === 429 ||
+    ["too_many_requests", "over_request_rate_limit", "over_email_send_rate_limit"].includes(code)
+  ) {
     return "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente."
   }
 
@@ -38,7 +41,11 @@ export function getAuthErrorMessage(
   }
 
   if (context === "sign-up" && ["user_already_exists", "email_exists"].includes(code)) {
-    return "Não foi possível criar a conta com esses dados. Confira o email ou tente entrar."
+    return "Este email já possui cadastro. Entre na sua conta para continuar."
+  }
+
+  if (context === "sign-up" && code === "email_confirmation_required") {
+    return "Conta criada! Confirme seu email na caixa de entrada e depois faça login."
   }
 
   return GENERIC_MESSAGE

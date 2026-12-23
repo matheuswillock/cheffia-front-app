@@ -10,7 +10,10 @@ export default function SignUpPage() {
       const result = await signIn(toFormData(credentials))
       if (!result.success) throw result
     }}
-    onSignUp={(credentials) => signUp(toFormData(credentials))}
+    onSignUp={async (credentials) => {
+      const result = await signUp(toFormData(credentials))
+      if (result && !result.success) throw result
+    }}
     onRequestPasswordReset={async (email) => {
       const result = await requestPasswordRecovery(toEmailFormData(email))
       if (!result.success) throw result

@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/smoothui/toast"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, expect, it, vi } from "vitest"
@@ -12,11 +13,11 @@ it("shows error message when table creation fails", async () => {
     new Response(JSON.stringify({ code: "TABLE_MANAGEMENT_UNAVAILABLE" }), { status: 503 }),
   )
   const user = userEvent.setup()
-  render(<TableManager restaurantSlug="demo" />)
+  render(<><TableManager restaurantSlug="demo" /><Toaster /></>)
   await user.type(screen.getByLabelText("Nome da mesa"), "Mesa 1")
   await user.click(screen.getByRole("button", { name: "Criar mesa" }))
-  await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument())
-  expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível criar a mesa")
+  expect(await screen.findByText("Não foi possível criar a mesa.")).toBeInTheDocument()
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument()
 })
 
 it("disables the submit button while saving", async () => {
@@ -27,7 +28,7 @@ it("disables the submit button while saving", async () => {
     }),
   )
   const user = userEvent.setup()
-  render(<TableManager restaurantSlug="demo" />)
+  render(<><TableManager restaurantSlug="demo" /><Toaster /></>)
   await user.type(screen.getByLabelText("Nome da mesa"), "Mesa 1")
   await user.click(screen.getByRole("button", { name: "Criar mesa" }))
   expect(screen.getByRole("button", { name: "Criando…" })).toBeDisabled()
@@ -45,7 +46,7 @@ it("creates a table and exposes its one-time QR destination", async () => {
     ),
   )
   const user = userEvent.setup()
-  render(<TableManager restaurantSlug="demo" />)
+  render(<><TableManager restaurantSlug="demo" /><Toaster /></>)
 
   await user.type(screen.getByLabelText("Nome da mesa"), "Mesa 1")
   await user.click(screen.getByRole("button", { name: "Criar mesa" }))

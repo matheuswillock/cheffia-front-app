@@ -1,10 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 type ReservationItem = {
   id: string
@@ -29,6 +30,7 @@ export function ReservationManager({ restaurantSlug }: { restaurantSlug: string 
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
 
   const loadReservations = useCallback(async () => {
     setLoading(true)
@@ -69,7 +71,7 @@ export function ReservationManager({ restaurantSlug }: { restaurantSlug: string 
       )
       const data = (await response.json()) as { reservation?: { id: string; status: ReservationItem["status"] } }
       if (!response.ok || !data.reservation) {
-        toast.error("Não foi possível atualizar a reserva.")
+        notify.error("Não foi possível atualizar a reserva.")
         return
       }
       setReservations((prev) =>
@@ -77,7 +79,7 @@ export function ReservationManager({ restaurantSlug }: { restaurantSlug: string 
           item.id === reservationId ? { ...item, status: data.reservation!.status } : item,
         ),
       )
-      toast.success(`Reserva ${STATUS_LABELS[data.reservation.status].toLowerCase()}.`)
+      notify.success(`Reserva ${STATUS_LABELS[data.reservation.status].toLowerCase()}.`)
     } finally {
       setBusyId(null)
     }
@@ -90,11 +92,6 @@ export function ReservationManager({ restaurantSlug }: { restaurantSlug: string 
         <CardDescription>Confirme, acomode ou cancele solicitações de reserva.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
 
         {loading ? (
           <p className="text-sm text-muted-foreground">Carregando reservas...</p>

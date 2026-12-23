@@ -14,14 +14,23 @@ describe("getAuthErrorMessage", () => {
     )
   })
 
-  test("does not expose whether a sign-up email already exists", () => {
+  test("explains when a sign-up email already exists and maps email confirmation required", () => {
     expect(getAuthErrorMessage({ code: "email_exists" }, "sign-up")).toBe(
-      "Não foi possível criar a conta com esses dados. Confira o email ou tente entrar.",
+      "Este email já possui cadastro. Entre na sua conta para continuar.",
+    )
+    expect(getAuthErrorMessage({ code: "user_already_exists" }, "sign-up")).toBe(
+      "Este email já possui cadastro. Entre na sua conta para continuar.",
+    )
+    expect(getAuthErrorMessage({ code: "email_confirmation_required" }, "sign-up")).toBe(
+      "Conta criada! Confirme seu email na caixa de entrada e depois faça login.",
     )
   })
 
   test("maps rate limits and network failures without exposing provider text", () => {
     expect(getAuthErrorMessage({ status: 429, message: "private provider details" })).toBe(
+      "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.",
+    )
+    expect(getAuthErrorMessage({ code: "over_email_send_rate_limit" }, "sign-up")).toBe(
       "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.",
     )
     expect(getAuthErrorMessage({ message: "Failed to fetch: internal host" })).toBe(

@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Download, Printer, Eye, Grid2X2, Grid3X3 } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/toast"
 import jszip from "jszip"
 
 interface QRCodeGeneratorProps {
@@ -49,7 +49,7 @@ export default function QRCodeGenerator({restaurantId} : QRCodeGeneratorProps) {
     print: () => Promise.resolve(printRef.current),
     documentTitle: `QR Codes - ${restaurantId}`,
     onAfterPrint: () => {
-      toast("Print job sent", {
+      notify.info("Print job sent", {
         description: "Your QR codes have been sent to the printer."
       })
     },
@@ -96,7 +96,7 @@ export default function QRCodeGenerator({restaurantId} : QRCodeGeneratorProps) {
     link.click()
     document.body.removeChild(link)
 
-    toast("Download complete", {
+    notify.info("Download complete", {
       description: `${tableCount} QR codes have been downloaded as a zip file.`,
     })
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { Field } from "@/components/smoothui/field";
 import { Check } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type React from "react";
@@ -220,7 +221,7 @@ function FormFieldInner({
   children: React.ReactNode;
 }) {
   const shouldReduceMotion = useReducedMotion();
-  const { error, fieldIndex, submitCount, prevError } = useFormFieldCtx();
+  const { error, fieldIndex, formItemId, submitCount, prevError } = useFormFieldCtx();
 
   // Shake when a new error appears on submit
   const shouldShake = error && submitCount > 0;
@@ -259,7 +260,9 @@ function FormFieldInner({
             : { duration: 0.4, ease: [0.36, 0.07, 0.19, 0.97] }
         }
       >
-        {children}
+        <Field invalid={Boolean(error)} controlId={formItemId}>
+          {children}
+        </Field>
       </motion.div>
     </motion.div>
   );

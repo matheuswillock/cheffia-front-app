@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/smoothui/toast"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -46,7 +47,7 @@ describe("KitchenOrderHub", () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ status: "confirmed" }), { status: 200 }))
 
     const user = userEvent.setup()
-    render(<KitchenOrderHub restaurantSlug="demo" />)
+    render(<><KitchenOrderHub restaurantSlug="demo" /><Toaster /></>)
 
     expect(await screen.findByText("Mesa 1")).toBeInTheDocument()
     expect(screen.getByText("Pendente")).toBeInTheDocument()
@@ -65,7 +66,7 @@ describe("KitchenOrderHub", () => {
       orderId: "order-1", status: "pending", tableLabel: "Mesa 1", createdAt: "2026-10-18T12:00:00.000Z", updatedAt: "2026-10-18T12:00:00.000Z", items: [],
     }]), { status: 200 }))
     const user = userEvent.setup()
-    render(<KitchenOrderHub restaurantSlug="demo" />)
+    render(<><KitchenOrderHub restaurantSlug="demo" /><Toaster /></>)
     await user.click(await screen.findByRole("button", { name: "Recusar pedido" }))
     expect(screen.getByLabelText("Motivo da recusa")).toBeRequired()
   })
@@ -75,7 +76,7 @@ describe("KitchenOrderHub", () => {
       status: 200,
       headers: { "X-Restaurant-Id": "restaurant-1" },
     }))
-    render(<KitchenOrderHub restaurantSlug="demo" />)
+    render(<><KitchenOrderHub restaurantSlug="demo" /><Toaster /></>)
     await waitFor(() => expect(realtime.client.channel).toHaveBeenCalledWith(
       "restaurant:restaurant-1:orders", { config: { private: true } },
     ))
@@ -84,9 +85,10 @@ describe("KitchenOrderHub", () => {
   it("exposes a readable error when the kitchen queue cannot load", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 503 }))
 
-    render(<KitchenOrderHub restaurantSlug="demo" />)
+    render(<><KitchenOrderHub restaurantSlug="demo" /><Toaster /></>)
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar a fila")
+    expect(await screen.findByText("Não foi possível carregar a fila da cozinha.")).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   it("reloads the kitchen queue when requested by staff", async () => {
@@ -95,7 +97,7 @@ describe("KitchenOrderHub", () => {
       .mockResolvedValue(new Response(JSON.stringify([]), { status: 200 }))
     const user = userEvent.setup()
 
-    render(<KitchenOrderHub restaurantSlug="demo" />)
+    render(<><KitchenOrderHub restaurantSlug="demo" /><Toaster /></>)
     await screen.findByText("Nenhum pedido ativo.")
     await user.click(screen.getByRole("button", { name: "Atualizar" }))
 
