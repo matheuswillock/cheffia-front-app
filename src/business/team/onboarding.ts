@@ -9,15 +9,26 @@ export class OnboardingError extends Error {
   }
 }
 
+export type OnboardingAddressProfile = {
+  cep?: string
+  address?: string
+  addressNumber?: string
+  phoneNumber?: string
+  ownerFullName?: string
+  document?: string
+}
+
 export type OnboardingRepository = {
   findRestaurantBySlug(slug: string): Promise<{ id: string } | null>
-  createOnboardingBundle(input: {
-    userId: string
-    name: string
-    slug: string
-    requestId?: string
-    retainUntil: Date
-  }): Promise<{
+  createOnboardingBundle(
+    input: {
+      userId: string
+      name: string
+      slug: string
+      requestId?: string
+      retainUntil: Date
+    } & OnboardingAddressProfile
+  ): Promise<{
     tenantId: string
     restaurantId: string
     slug: string
@@ -28,13 +39,23 @@ export type OnboardingRepository = {
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 const FIVE_YEARS_MS = 5 * 365 * 24 * 60 * 60 * 1000
 
+function normalizeOptionalDigits(value?: string): string | undefined {
+  const digits = value?.replace(/\D/g, "").trim()
+  return digits ? digits : undefined
+}
+
+function normalizeOptionalText(value?: string): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed ? trimmed : undefined
+}
+
 export async function onboardRestaurant(
   input: {
     userId: string
     name: string
     slug: string
     requestId?: string
-  },
+  } & OnboardingAddressProfile,
   repository: OnboardingRepository,
   now: Date = new Date(),
 ) {
@@ -60,5 +81,11 @@ export async function onboardRestaurant(
     slug,
     requestId: input.requestId,
     retainUntil,
+    cep: normalizeOptionalDigits(input.cep),
+    address: normalizeOptionalText(input.address),
+    addressNumber: normalizeOptionalText(input.addressNumber),
+    phoneNumber: normalizeOptionalDigits(input.phoneNumber),
+    ownerFullName: normalizeOptionalText(input.ownerFullName),
+    document: normalizeOptionalDigits(input.document),
   })
 }

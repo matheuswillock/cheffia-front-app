@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/smoothui/toast"
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -10,7 +11,7 @@ describe("PasswordResetForm", () => {
   it("validates password requirements and confirmation before updating", async () => {
     const user = userEvent.setup()
     const onPasswordUpdate = vi.fn()
-    render(<PasswordResetForm onPasswordUpdate={onPasswordUpdate} />)
+    render(<><PasswordResetForm onPasswordUpdate={onPasswordUpdate} /><Toaster /></>)
 
     await user.type(screen.getByLabelText("Nova senha"), "weak")
     await user.type(screen.getByLabelText("Confirme a nova senha"), "different")
@@ -24,7 +25,7 @@ describe("PasswordResetForm", () => {
   it("shows success after updating the password", async () => {
     const user = userEvent.setup()
     const onPasswordUpdate = vi.fn().mockResolvedValue({ success: true })
-    render(<PasswordResetForm onPasswordUpdate={onPasswordUpdate} />)
+    render(<><PasswordResetForm onPasswordUpdate={onPasswordUpdate} /><Toaster /></>)
 
     await user.type(screen.getByLabelText("Nova senha"), "SenhaSegura1!")
     await user.type(screen.getByLabelText("Confirme a nova senha"), "SenhaSegura1!")
@@ -37,12 +38,13 @@ describe("PasswordResetForm", () => {
   it("explains when the recovery link is no longer valid", async () => {
     const user = userEvent.setup()
     const onPasswordUpdate = vi.fn().mockResolvedValue({ success: false, error: "invalid-or-expired-link" })
-    render(<PasswordResetForm onPasswordUpdate={onPasswordUpdate} />)
+    render(<><PasswordResetForm onPasswordUpdate={onPasswordUpdate} /><Toaster /></>)
 
     await user.type(screen.getByLabelText("Nova senha"), "SenhaSegura1!")
     await user.type(screen.getByLabelText("Confirme a nova senha"), "SenhaSegura1!")
     await user.click(screen.getByRole("button", { name: "Salvar nova senha" }))
 
     expect(await screen.findByText("Este link de recuperação expirou ou já foi usado. Solicite um novo link e tente novamente.")).toBeInTheDocument()
+    expect(screen.queryAllByRole("alert").filter((node) => /link de recuperação/.test(node.textContent ?? ""))).toHaveLength(0)
   })
 })

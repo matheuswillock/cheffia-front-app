@@ -14,9 +14,10 @@ export async function GET(request: Request) {
       const forwardedHost = request.headers.get('x-forwarded-host');
       const isLocalEnv = process.env.NODE_ENV === 'development';
 
-      // TODO: add validate ID to redirect to /register/restaurant or to /dashboard
-      const redirectUrl = searchParams.get('next') ??
-        await verifySessionServer() ? `/dashboard/${data?.user?.id}` : '/register/restaurant';
+      const nextParam = searchParams.get('next');
+      const safeNext = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
+      const redirectUrl =
+        safeNext ?? ((await verifySessionServer()) ? `/dashboard/${data?.user?.id}` : '/register/restaurant');
 
       if (isLocalEnv) {
         return NextResponse.redirect(`${origin}${redirectUrl}`);

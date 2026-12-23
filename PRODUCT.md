@@ -111,7 +111,7 @@ Setup: R$ 0 (onboarding gratuito). Sem trial. Sem reembolso no cancelamento.
 - RLS e isolamento por tenant
 - CI/CD básico
 
-### Fase 1 — Ordering vertical slice ✅ concluída (M5 pendente: smoke + promoção)
+### Fase 1 — Ordering vertical slice ✅ concluída (em `main`)
 - Cardápio digital por restaurante e mesa (publicado via QR/NFC)
 - Hub público do restaurante (`restaurante.cheffia.app` — subdomain routing necessário)
 - Acesso por QR com NFC como add-on
@@ -121,15 +121,15 @@ Setup: R$ 0 (onboarding gratuito). Sem trial. Sem reembolso no cancelamento.
 - Gestão de mesas e QR codes pelo restaurante
 - Cobertura: unit 91%, frontend 91%, E2E 100%
 
-### Fase 2 — Auth + Assinatura 🔄 em andamento (`feature/m4-auth-assinatura`)
+### Fase 2 — Auth + Assinatura ✅ entregue em `main` (ajustes de `lookup_key` em `develop`/`release`)
 - Autenticação de restaurantes (Supabase Auth — cadastro, login, reset)
-- Stripe Billing: assinatura dos planos Básico (R$99) e Pro (R$149)
+- Stripe Billing: assinatura dos planos Básico (R$99), Pro (R$149) e Complete (R$249) com resolução dinâmica via `lookup_key` (ver `docs/architecture/stripe-billing.md`)
 - Pagamento: cartão recorrente + PIX de ciclo único
 - Feature gating por plano (Pro habilita reservas)
 - Onboarding do restaurante via Stripe Connect (`accounts.create`)
 - Setup gratuito; sem trial; sem fidelidade
 
-### Fase 3 — Reservas + Subdomain routing 📋 MVP, não iniciada
+### Fase 3 — Reservas + Subdomain routing ✅ entregue em `main` (PR #66; pendente DNS wildcard em produção)
 - Reservas de mesa (plano Pro)
 - Wildcard DNS `*.cheffia.app` + middleware de roteamento por tenant no Next.js
 - Subdomínios dinâmicos `restaurante.cheffia.app` para todos os planos

@@ -154,6 +154,12 @@ model Restaurant {
   deliveryMode               String   @default("kitchen") @map("delivery_mode") @db.Text
   stripeAccountId            String?  @unique @map("stripe_account_id") @db.Text
   stripeConnectStatus        String   @default("not_started") @map("stripe_connect_status") @db.Text
+  cep                        String?  @db.Text
+  address                    String?  @db.Text
+  addressNumber              String?  @map("address_number") @db.Text
+  phoneNumber                String?  @map("phone_number") @db.Text
+  ownerFullName              String?  @map("owner_full_name") @db.Text
+  document                   String?  @db.Text
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

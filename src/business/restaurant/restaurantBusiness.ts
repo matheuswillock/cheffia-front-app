@@ -1,27 +1,56 @@
 import { unauthorized } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { RegisterRestaurantFormData } from "@/types/formTypes";
-import { getRestaurantById, registerRestaurant } from "@/api/restaurant";
+import { getRestaurantById } from "@/api/restaurant";
 import {verifySessionClient, createClient} from "@/utils/supabase/client";
 import { OutputGetRestaurantById } from "@/models/dtos/output/OutputGetRestaurantById";
-import { OutputRegisterRestaurant } from "@/models/dtos/output/OutputRegisterRestaurant";
-import { InputToRegisterRestaurant } from "@/models/dtos/input/InputToRegisterRestaurant";
 
-// TODO: Add infos completas de endereço: cep, cidade, estado, bairro, complemento;
-export const handleRegisterRestaurant = async (data: RegisterRestaurantFormData): Promise<OutputRegisterRestaurant> => {
-  try {
-    data.document = data.document.replace(/[^0-9]/g, "");
-    data.phoneNumber = data.phoneNumber.replace(/[^0-9]/g, "");
+function toRestaurantSlug(name: string): string {
+  const base = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50);
+  return base.length >= 2 ? base : `restaurante-${Date.now().toString(36)}`;
+}
 
-    const output = await registerRestaurant(InputToRegisterRestaurant.fromFormData(data));
+export const handleRegisterRestaurant = async (
+  data: RegisterRestaurantFormData
+): Promise<{ RestaurantId: string; slug: string }> => {
+  const payload = {
+    name: data.name,
+    slug: toRestaurantSlug(data.name),
+    cep: data.cep ?? "",
+    address: data.address,
+    addressNumber: data.addressNumber,
+    phoneNumber: data.phoneNumber.replace(/[^0-9]/g, ""),
+    ownerFullName: data.ownerFullName,
+    document: data.document.replace(/[^0-9]/g, ""),
+  };
 
-    if (!output.isValid) throw new Error('Erro ao cadastrar restaurante');
-    
-    return OutputRegisterRestaurant.fromOutputResult(output);
-  } catch (error) {
-    console.error('Error registering restaurant:', error);
-    throw error;
+  let response = await fetch("/api/restaurants/onboarding", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (response.status === 409) {
+    payload.slug = `${payload.slug.slice(0, 48)}-${Math.random().toString(36).slice(2, 6)}`;
+    response = await fetch("/api/restaurants/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
   }
+
+  if (!response.ok) {
+    throw new Error("Erro ao cadastrar restaurante");
+  }
+
+  const created = (await response.json()) as { restaurantId: string; slug: string };
+  return { RestaurantId: created.restaurantId, slug: created.slug };
 };
 
 export const handleGetRestaurantById = async (id: string): Promise<OutputGetRestaurantById> => {

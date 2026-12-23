@@ -36,7 +36,7 @@ export default defineConfig({
     stdout: "pipe",
     stderr: "pipe",
     env: {
-      STRIPE_PUBLISHABLE_KEY: "pk_test_ci_placeholder",
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_ci_placeholder",
       STRIPE_SECRET_KEY: "sk_test_ci_placeholder",
       NEXT_PUBLIC_API_URL: "http://127.0.0.1:3001",
       NEXT_PUBLIC_API_URL_WEBSOCKET: "ws://127.0.0.1:3001",

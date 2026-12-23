@@ -10,7 +10,7 @@ test("desktop backstage call focuses the login form", async ({ page }) => {
 })
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 }]) {
-  test(`signup validation error stays legible at ${viewport.width}px`, async ({ page }) => {
+  test(`signup field validation stays inline and legible at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto("/sign-up")
     await page.getByLabel("Email").fill("teste@exemplo.com")
@@ -18,6 +18,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 812 
     await page.getByLabel("Confirme sua senha").fill("OutraSenha1!")
     await page.getByRole("button", { name: "Criar minha conta" }).click()
 
+    // Field validation stays inline (not a toast); root/operation feedback uses the toast helper.
     const error = page.getByRole("alert").filter({ hasText: "As senhas não conferem" })
     await expect(error).toBeVisible()
     await expect(error).toHaveCSS("color", "rgb(254, 242, 242)")

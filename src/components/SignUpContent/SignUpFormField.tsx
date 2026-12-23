@@ -1,5 +1,12 @@
-import { Control, FieldValues, Path } from "react-hook-form";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
+"use client";
+
+import { Controller, Control, FieldValues, Path } from "react-hook-form";
+import {
+  Field,
+  FieldControl,
+  FieldError,
+  FieldLabel,
+} from "@/components/smoothui/field";
 import { Input } from "../ui/input";
 
 interface SignUpFormFieldProps<T extends FieldValues> {
@@ -22,34 +29,33 @@ export default function SignUpFormField<T extends FieldValues>({
   blurEvent,
 }: SignUpFormFieldProps<T>) {
   return (
-    <FormField
+    <Controller
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel
-            className={`text-sm font-medium ${
-              control._formState.errors[name] && "text-red-500"
-            }`}
-          >
-            {label}
-          </FormLabel>
-          <FormControl>
-            <Input
-              {...field}
-              type={type}
-              className={`w-full font-medium transition-all duration-800 rounded-xl ${
-                control._formState.errors[name] && "border-red-500 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-500"
-              }`}
-              placeholder={placeholder}
-              onBlur={blurEvent}
-            />
-          </FormControl>
-          <FormMessage className=" text-red-500">
-            {errorMessage}
-          </FormMessage>
-        </FormItem>
-      )}
+      render={({ field, fieldState }) => {
+        const displayError = errorMessage ?? fieldState.error?.message;
+        return (
+          <Field invalid={Boolean(displayError)}>
+            <FieldLabel>{label}</FieldLabel>
+            <FieldControl>
+              <Input
+                {...field}
+                type={type}
+                className={`w-full rounded-xl font-medium transition-all duration-800 ${
+                  displayError &&
+                  "border-destructive focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-destructive"
+                }`}
+                placeholder={placeholder}
+                onBlur={() => {
+                  field.onBlur();
+                  blurEvent?.();
+                }}
+              />
+            </FieldControl>
+            <FieldError>{displayError}</FieldError>
+          </Field>
+        );
+      }}
     />
   );
 }

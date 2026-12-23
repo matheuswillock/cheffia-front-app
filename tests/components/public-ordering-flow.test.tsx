@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/smoothui/toast"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -54,7 +55,7 @@ describe("PublicOrderingFlow", () => {
       )
 
     const user = userEvent.setup()
-    render(<PublicOrderingFlow restaurantSlug="demo" />)
+    render(<><PublicOrderingFlow restaurantSlug="demo" /><Toaster /></>)
 
     expect(await screen.findByText("Burger")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Adicionar Burger" }))
@@ -74,9 +75,9 @@ describe("PublicOrderingFlow", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response(JSON.stringify(menu), { status: 200 }))
     const user = userEvent.setup()
-    render(<PublicOrderingFlow restaurantSlug="demo" />)
+    render(<><PublicOrderingFlow restaurantSlug="demo" /><Toaster /></>)
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Abra o cardápio pelo QR Code da mesa")
+    expect((await screen.findAllByText("Abra o cardápio pelo QR Code da mesa")).length).toBeGreaterThan(0)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -96,7 +97,7 @@ describe("PublicOrderingFlow", () => {
       return new Response(null, { status: 404 })
     })
     const user = userEvent.setup()
-    render(<PublicOrderingFlow restaurantSlug="demo" />)
+    render(<><PublicOrderingFlow restaurantSlug="demo" /><Toaster /></>)
     await user.click(await screen.findByRole("button", { name: "Adicionar Burger" }))
     await user.click(screen.getByRole("button", { name: "Enviar pedido" }))
     await user.click(await screen.findByRole("button", { name: "Cancelar pedido" }))
@@ -137,13 +138,13 @@ describe("PublicOrderingFlow", () => {
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
 
     const user = userEvent.setup()
-    render(<PublicOrderingFlow restaurantSlug="demo" />)
+    render(<><PublicOrderingFlow restaurantSlug="demo" /><Toaster /></>)
 
     await screen.findByText(/Bacon/)
     await user.click(screen.getByRole("radio"))
     await user.click(screen.getByRole("button", { name: "Adicionar Burger" }))
     await user.click(screen.getByRole("button", { name: "Enviar pedido" }))
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível enviar o pedido")
+    expect(await screen.findByText("Não foi possível enviar o pedido. Tente novamente.")).toBeInTheDocument()
   })
 })

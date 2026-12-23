@@ -1,11 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import { useErrorToast } from "@/hooks/useErrorToast"
 
 export function TableManager({ restaurantSlug }: { restaurantSlug: string }) {
   const [label, setLabel] = useState("")
   const [created, setCreated] = useState<{ label: string; url: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  useErrorToast(error)
   const [saving, setSaving] = useState(false)
 
   const createTable = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -60,7 +62,6 @@ export function TableManager({ restaurantSlug }: { restaurantSlug: string }) {
           </a>
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </section>
   )
 }

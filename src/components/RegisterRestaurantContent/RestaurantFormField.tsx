@@ -1,6 +1,14 @@
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
+"use client";
+
+import { Controller, Control, FieldValues, Path } from "react-hook-form";
+import {
+  Field,
+  FieldControl,
+  FieldError,
+  FieldLabel,
+} from "@/components/smoothui/field";
 import { Input } from "@/components/ui/input";
-import { Control, FieldValues, Path } from "react-hook-form";
+import { formatCep } from "@/lib/cep";
 
 interface RestaurantFormFieldProps<T extends FieldValues> {
   control: Control<T>;
@@ -10,7 +18,8 @@ interface RestaurantFormFieldProps<T extends FieldValues> {
   type: string;
   errorMessage?: string;
   blurEvent?: () => void;
-  changeEventType?: "phone" | "document";
+  changeEventType?: "phone" | "document" | "cep";
+  onValueChange?: (value: string) => void;
 }
 
 export default function RestaurantFormField<T extends FieldValues>({
@@ -22,8 +31,8 @@ export default function RestaurantFormField<T extends FieldValues>({
   errorMessage,
   blurEvent,
   changeEventType,
+  onValueChange,
 }: RestaurantFormFieldProps<T>) {
-
   const changeEvent = (
     e: React.ChangeEvent<HTMLInputElement>,
     field: { onChange: (value: string) => void }
@@ -31,7 +40,9 @@ export default function RestaurantFormField<T extends FieldValues>({
     const value = e.target.value.replace(/[^0-9]/g, "");
     let maskedValue = value;
 
-    if (changeEventType === "phone") {
+    if (changeEventType === "cep") {
+      maskedValue = formatCep(value);
+    } else if (changeEventType === "phone") {
       maskedValue =
         value.length <= 10
           ? value.replace(/^(\d{2})(\d{4})(\d)/, "($1) $2-$3")
@@ -52,46 +63,44 @@ export default function RestaurantFormField<T extends FieldValues>({
 
     field.onChange(maskedValue);
     e.target.value = maskedValue;
-  }
-  
+    onValueChange?.(maskedValue);
+  };
+
   return (
-    <FormField
+    <Controller
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem className="flex flex-col w-full items-start">
-          <FormLabel
-            className={`text-sm font-medium ml-2 ${
-              control._formState.errors[name] && "text-red-500"
-            }`}
-          >
-            {label}
-          </FormLabel>
-          <FormControl>
-            <Input
-              {...field}
-              type={type}
-              className={`border-[1.5px] ${
-                control._formState.errors[name]
-                  ? "border-red-500"
-                  : "border-zinc-800"
-              } h-14 w-full text-sm font-base transition-all duration-800 rounded-xl`}
-              placeholder={placeholder}
-              onBlur={blurEvent}
-              onChange={(e) => {
-                if (changeEventType) {
-                  changeEvent(e, field);
-                } else {
-                  field.onChange(e.target.value);
-                }
-              }}
-            />
-          </FormControl>
-          <FormMessage className="ml-2 text-sm text-red-500">
-            {errorMessage}
-          </FormMessage>
-        </FormItem>
-      )}
+      render={({ field, fieldState }) => {
+        const displayError = errorMessage ?? fieldState.error?.message;
+        return (
+          <Field invalid={Boolean(displayError)} className="w-full items-start">
+            <FieldLabel className="ml-2">{label}</FieldLabel>
+            <FieldControl>
+              <Input
+                {...field}
+                type={type}
+                className={`border-[1.5px] ${
+                  displayError ? "border-destructive" : "border-zinc-800"
+                } h-14 w-full rounded-xl text-sm transition-all duration-800`}
+                placeholder={placeholder}
+                onBlur={() => {
+                  field.onBlur();
+                  blurEvent?.();
+                }}
+                onChange={(e) => {
+                  if (changeEventType) {
+                    changeEvent(e, field);
+                  } else {
+                    field.onChange(e);
+                    onValueChange?.(e.target.value);
+                  }
+                }}
+              />
+            </FieldControl>
+            <FieldError>{displayError}</FieldError>
+          </Field>
+        );
+      }}
     />
   );
 }
