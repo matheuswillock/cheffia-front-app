@@ -35,7 +35,11 @@ describe("resolvePriceId", () => {
       Object.keys(process.env).forEach((k) => {
         if (!(k in ORIGINAL)) delete process.env[k]
       })
-      process.env.STRIPE_PRICE_BASIC_MONTHLY = ORIGINAL.STRIPE_PRICE_BASIC_MONTHLY
+      if (ORIGINAL.STRIPE_PRICE_BASIC_MONTHLY === undefined) {
+        delete process.env.STRIPE_PRICE_BASIC_MONTHLY
+      } else {
+        process.env.STRIPE_PRICE_BASIC_MONTHLY = ORIGINAL.STRIPE_PRICE_BASIC_MONTHLY
+      }
     })
 
     test("env var price ID is still in the map after module load", () => {

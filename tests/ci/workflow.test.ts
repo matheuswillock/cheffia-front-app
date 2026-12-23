@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test"
 
-const workflow = await Bun.file(
-  new URL("../../.github/workflows/pipeline.yml", import.meta.url),
-).text()
+const workflow = (
+  await Bun.file(
+    new URL("../../.github/workflows/pipeline.yml", import.meta.url),
+  ).text()
+).replace(/\r\n/g, "\n")
 const packageJson = await Bun.file(new URL("../../package.json", import.meta.url)).json()
 
 test("CI executes the repository test suite", () => {

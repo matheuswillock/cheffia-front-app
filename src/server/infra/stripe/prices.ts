@@ -44,7 +44,8 @@ const PRICE_MAP: Record<string, ResolvedPlanCycle> = {}
 const STATIC_PLAN_CYCLE_TO_PRICE: Record<string, string> = {}
 
 for (const entry of STATIC_PRICE_ENTRIES) {
-  const priceId = process.env[entry.envKey] ?? entry.fallback
+  const envValue = process.env[entry.envKey]
+  const priceId = envValue && envValue !== "undefined" ? envValue : entry.fallback
   const resolved: ResolvedPlanCycle = { plan: entry.plan, billingCycle: entry.billingCycle }
   PRICE_MAP[priceId] = resolved
   STATIC_PLAN_CYCLE_TO_PRICE[`${entry.plan}_${entry.billingCycle}`] = priceId
