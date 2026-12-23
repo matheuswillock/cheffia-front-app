@@ -109,6 +109,33 @@ enum ReservationStatus {
   @@map("reservation_status")
 }
 
+enum MenuImportSourceType {
+  csv
+  excel
+  url
+
+  @@map("menu_import_source_type")
+}
+
+enum MenuImportStatus {
+  queued
+  parsing
+  draft_ready
+  approved
+  failed
+
+  @@map("menu_import_status")
+}
+
+enum QueueMessageStatus {
+  pending
+  processing
+  completed
+  dead_letter
+
+  @@map("queue_message_status")
+}
+
 model Tenant {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slug      String   @unique @db.Text
@@ -137,6 +164,8 @@ model Tenant {
   subscriptionEvents     SubscriptionEvent[]
   invites                RestaurantInvite[]
   reservations           Reservation[]
+  menuImportJobs         MenuImportJob[]
+  durableQueueMessages   DurableQueueMessage[]
 
   @@map("tenants")
 }
@@ -183,6 +212,8 @@ model Restaurant {
   subscriptionEvents     SubscriptionEvent[]
   invites                RestaurantInvite[]
   reservations           Reservation[]
+  menuImportJobs         MenuImportJob[]
+  durableQueueMessages   DurableQueueMessage[]
 
   @@unique([tenantId, id], map: "restaurants_tenant_id_uk")
   @@unique([tenantId, slug], map: "restaurants_tenant_slug_uk")
@@ -629,4 +660,54 @@ model Reservation {
   @@index([tenantId, restaurantId, reservedFor], map: "reservations_tenant_restaurant_reserved_idx")
   @@index([tenantId, restaurantId, status], map: "reservations_tenant_restaurant_status_idx")
   @@map("reservations")
+}
+
+model MenuImportJob {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String               @map("tenant_id") @db.Uuid
+  restaurantId     String               @map("restaurant_id") @db.Uuid
+  createdByUserId  String               @map("created_by_user_id") @db.Uuid
+  sourceType       MenuImportSourceType @map("source_type")
+  sourceRef        String?              @map("source_ref") @db.Text
+  rawPayload       String?              @map("raw_payload") @db.Text
+  idempotencyKey   String               @map("idempotency_key") @db.Text
+  status           MenuImportStatus     @default(queued)
+  draftItems       Json                 @default("[]") @map("draft_items")
+  warnings         Json                 @default("[]")
+  approvedAt       DateTime?            @map("approved_at") @db.Timestamptz(6)
+  approvedByUserId String?              @map("approved_by_user_id") @db.Uuid
+  lastError        String?              @map("last_error") @db.Text
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, restaurantId, idempotencyKey], map: "menu_import_jobs_idempotency_uk")
+  @@index([tenantId, restaurantId, createdAt], map: "menu_import_jobs_tenant_restaurant_idx")
+  @@map("menu_import_jobs")
+}
+
+model DurableQueueMessage {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String             @map("tenant_id") @db.Uuid
+  restaurantId String             @map("restaurant_id") @db.Uuid
+  topic        String             @db.Text
+  eventId      String             @unique @map("event_id") @db.Text
+  payload      Json               @default("{}")
+  status       QueueMessageStatus @default(pending)
+  attempts     Int                @default(0)
+  maxAttempts  Int                @default(5) @map("max_attempts")
+  visibleAt    DateTime           @default(now()) @map("visible_at") @db.Timestamptz(6)
+  leaseToken   String?            @map("lease_token") @db.Text
+  lastError    String?            @map("last_error") @db.Text
+  completedAt  DateTime?          @map("completed_at") @db.Timestamptz(6)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([topic, status, visibleAt], map: "durable_queue_messages_claim_idx")
+  @@map("durable_queue_messages")
 }
