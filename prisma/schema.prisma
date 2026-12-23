@@ -137,6 +137,8 @@ model Tenant {
   subscriptionEvents     SubscriptionEvent[]
   invites                RestaurantInvite[]
   reservations           Reservation[]
+  orderReviews           OrderReview[]
+  journeyEvents          JourneyEvent[]
 
   @@map("tenants")
 }
@@ -160,6 +162,13 @@ model Restaurant {
   phoneNumber                String?  @map("phone_number") @db.Text
   ownerFullName              String?  @map("owner_full_name") @db.Text
   document                   String?  @db.Text
+  tagline                    String?  @db.Text
+  logoPath                   String?  @map("logo_path") @db.Text
+  coverPath                  String?  @map("cover_path") @db.Text
+  googleReviewUrl            String?  @map("google_review_url") @db.Text
+  wifiSsid                   String?  @map("wifi_ssid") @db.Text
+  wifiPassword               String?  @map("wifi_password") @db.Text
+  visualMenuEnabled          Boolean  @default(false) @map("visual_menu_enabled")
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -183,6 +192,8 @@ model Restaurant {
   subscriptionEvents     SubscriptionEvent[]
   invites                RestaurantInvite[]
   reservations           Reservation[]
+  orderReviews           OrderReview[]
+  journeyEvents          JourneyEvent[]
 
   @@unique([tenantId, id], map: "restaurants_tenant_id_uk")
   @@unique([tenantId, slug], map: "restaurants_tenant_slug_uk")
@@ -231,7 +242,8 @@ model TableSession {
   tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   restaurant Restaurant      @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
   table      RestaurantTable @relation(fields: [tenantId, restaurantId, tableId], references: [tenantId, restaurantId, id], onDelete: Cascade)
-  orders     Order[]
+  orders       Order[]
+  orderReviews OrderReview[]
 
   @@unique([tenantId, id], map: "table_sessions_tenant_id_uk")
   @@unique([tenantId, restaurantId, id], map: "table_sessions_tenant_restaurant_id_uk")
@@ -376,6 +388,7 @@ model Order {
   session     TableSession           @relation(fields: [tenantId, restaurantId, sessionId], references: [tenantId, restaurantId, id], onDelete: Restrict)
   items       OrderItem[]
   transitions OrderStateTransition[]
+  orderReview OrderReview?
 
   @@unique([tenantId, id], map: "orders_tenant_id_uk")
   @@unique([tenantId, restaurantId, id], map: "orders_tenant_restaurant_id_uk")
@@ -629,4 +642,47 @@ model Reservation {
   @@index([tenantId, restaurantId, reservedFor], map: "reservations_tenant_restaurant_reserved_idx")
   @@index([tenantId, restaurantId, status], map: "reservations_tenant_restaurant_status_idx")
   @@map("reservations")
+}
+
+model OrderReview {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  restaurantId     String    @map("restaurant_id") @db.Uuid
+  orderId          String    @map("order_id") @db.Uuid
+  tableSessionId   String    @map("table_session_id") @db.Uuid
+  rating           Int       @db.SmallInt
+  tags             String[]  @default([])
+  comment          String?   @db.Text
+  source           String    @default("table_hub") @db.Text
+  googlePromptedAt DateTime? @map("google_prompted_at") @db.Timestamptz(6)
+  googleClickedAt  DateTime? @map("google_clicked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  restaurant   Restaurant   @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
+  order        Order        @relation(fields: [tenantId, restaurantId, orderId], references: [tenantId, restaurantId, id], onDelete: Cascade)
+  tableSession TableSession @relation(fields: [tenantId, restaurantId, tableSessionId], references: [tenantId, restaurantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, restaurantId, orderId], map: "order_reviews_order_uk")
+  @@index([tenantId, restaurantId, createdAt], map: "order_reviews_tenant_restaurant_created_idx")
+  @@index([tenantId, restaurantId, rating], map: "order_reviews_tenant_restaurant_rating_idx")
+  @@map("order_reviews")
+}
+
+model JourneyEvent {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  restaurantId   String   @map("restaurant_id") @db.Uuid
+  tableSessionId String?  @map("table_session_id") @db.Uuid
+  eventName      String   @map("event_name") @db.Text
+  channel        String   @default("qr") @db.Text
+  metadata       Json     @default("{}")
+  retainUntil    DateTime @default(dbgenerated("(now() + interval '180 days')")) @map("retain_until") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [tenantId, restaurantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, restaurantId, eventName, createdAt], map: "journey_events_tenant_restaurant_event_idx")
+  @@map("journey_events")
 }

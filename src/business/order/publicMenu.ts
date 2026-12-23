@@ -1,3 +1,5 @@
+import type { BrandHubConfig } from "@/business/experience/brandHub"
+
 export type PublicMenuModifier = {
   id: string
   name: string
@@ -19,6 +21,7 @@ export type PublicMenuItem = {
   priceCents: number
   currency: string
   sortOrder: number
+  imagePath?: string | null
   modifierGroups: PublicMenuModifierGroup[]
 }
 
@@ -32,6 +35,8 @@ export type PublicMenuCategory = {
 export type PublicMenu = {
   restaurantId: string
   restaurantSlug: string
+  restaurantName?: string
+  brandHub?: BrandHubConfig
   categories: PublicMenuCategory[]
 }
 

@@ -20,6 +20,14 @@ export function createPublicMenuRepository(prisma: PrismaClient): PublicMenuRepo
         select: {
           id: true,
           slug: true,
+          name: true,
+          tagline: true,
+          logoPath: true,
+          coverPath: true,
+          googleReviewUrl: true,
+          wifiSsid: true,
+          wifiPassword: true,
+          visualMenuEnabled: true,
           menuCategories: {
             where: { isPublished: true, isArchived: false },
             orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -37,6 +45,7 @@ export function createPublicMenuRepository(prisma: PrismaClient): PublicMenuRepo
                   priceCents: true,
                   currency: true,
                   sortOrder: true,
+                  imagePath: true,
                   modifierGroups: {
                     where: { modifierGroup: { is: { isActive: true } } },
                     orderBy: { sortOrder: "asc" },
@@ -74,6 +83,16 @@ export function createPublicMenuRepository(prisma: PrismaClient): PublicMenuRepo
       return {
         restaurantId: restaurant.id,
         restaurantSlug: restaurant.slug,
+        restaurantName: restaurant.name,
+        brandHub: {
+          tagline: restaurant.tagline,
+          logoPath: restaurant.logoPath,
+          coverPath: restaurant.coverPath,
+          googleReviewUrl: restaurant.googleReviewUrl,
+          wifiSsid: restaurant.wifiSsid,
+          wifiPassword: restaurant.wifiPassword,
+          visualMenuEnabled: restaurant.visualMenuEnabled,
+        },
         categories: restaurant.menuCategories.map((category) => ({
           id: category.id,
           name: category.name,
@@ -85,6 +104,7 @@ export function createPublicMenuRepository(prisma: PrismaClient): PublicMenuRepo
             priceCents: item.priceCents,
             currency: item.currency,
             sortOrder: item.sortOrder,
+            imagePath: item.imagePath,
             modifierGroups: item.modifierGroups.map(({ modifierGroup }) => ({
               id: modifierGroup.id,
               name: modifierGroup.name,

@@ -24,7 +24,11 @@ export async function GET(
       token: signedToken,
       signingSecret,
     })
+    const requestUrl = new URL(request.url)
     const destination = new URL(`/restaurant/menu/${session.restaurantSlug}`, request.url)
+    if (requestUrl.searchParams.get("channel") === "nfc") {
+      destination.searchParams.set("channel", "nfc")
+    }
     const response = withRequestId(request, NextResponse.redirect(destination))
 
     response.cookies.set(

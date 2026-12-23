@@ -6,6 +6,7 @@ import type { PublicMenu } from "@/business/order/publicMenu"
 import type { OrderStatus } from "@/business/order/orderState"
 import { useOrderRealtime } from "@/hooks/useOrderRealtime"
 import { useErrorToast } from "@/hooks/useErrorToast"
+import { OrderReviewCard } from "@/components/Experience/OrderReviewCard"
 
 type CartLine = {
   menuItemId: string
@@ -37,6 +38,7 @@ export function PublicOrderingFlow({ restaurantSlug }: { restaurantSlug: string 
   useErrorToast(error)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [viewMode, setViewMode] = useState<"list" | "visual">("list")
   const orderId = order?.orderId
 
   const sessionId = session.id
@@ -255,16 +257,51 @@ export function PublicOrderingFlow({ restaurantSlug }: { restaurantSlug: string 
   return (
     <main className="mx-auto grid max-w-5xl gap-6 px-4 py-8 lg:grid-cols-[1fr_22rem]">
       <section aria-labelledby="menu-title">
-        <h1 id="menu-title" className="mb-6 text-3xl font-bold">
-          {menu.restaurantSlug}
-        </h1>
+        <header className="mb-6 space-y-2">
+          <h1 id="menu-title" className="text-3xl font-bold">
+            {menu.restaurantName ?? menu.restaurantSlug}
+          </h1>
+          {menu.brandHub?.tagline && (
+            <p className="text-sm text-muted-foreground">{menu.brandHub.tagline}</p>
+          )}
+          {menu.brandHub?.wifiSsid && (
+            <p className="text-xs text-muted-foreground">
+              Wi-Fi: <strong>{menu.brandHub.wifiSsid}</strong>
+              {menu.brandHub.wifiPassword ? ` · Senha: ${menu.brandHub.wifiPassword}` : ""}
+            </p>
+          )}
+          {menu.brandHub?.visualMenuEnabled && (
+            <div className="flex gap-2 pt-1" role="group" aria-label="Modo de visualização do cardápio">
+              <button
+                type="button"
+                aria-pressed={viewMode === "list"}
+                onClick={() => setViewMode("list")}
+                className={`rounded-md border px-3 py-1 text-xs ${
+                  viewMode === "list" ? "border-primary bg-primary text-primary-foreground" : "border-border"
+                }`}
+              >
+                Modo lista
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "visual"}
+                onClick={() => setViewMode("visual")}
+                className={`rounded-md border px-3 py-1 text-xs ${
+                  viewMode === "visual" ? "border-primary bg-primary text-primary-foreground" : "border-border"
+                }`}
+              >
+                Modo visual
+              </button>
+            </div>
+          )}
+        </header>
         <div className="space-y-6">
           {menu.categories.map((category) => (
             <section key={category.id} aria-labelledby={`category-${category.id}`}>
               <h2 id={`category-${category.id}`} className="mb-3 text-xl font-semibold">
                 {category.name}
               </h2>
-              <div className="space-y-3">
+              <div className={viewMode === "visual" ? "grid gap-3 sm:grid-cols-2" : "space-y-3"}>
                 {category.items.map((item) => (
                   <article key={item.id} className="rounded-xl border p-4">
                     <div className="flex items-start justify-between gap-4">
@@ -351,6 +388,13 @@ export function PublicOrderingFlow({ restaurantSlug }: { restaurantSlug: string 
               </button>
             )}
           </div>
+        )}
+        {order?.status === "delivered" && sessionId && sessionToken && (
+          <OrderReviewCard
+            orderId={order.orderId}
+            sessionId={sessionId}
+            sessionToken={sessionToken}
+          />
         )}
       </aside>
     </main>
